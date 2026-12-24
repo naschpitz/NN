@@ -165,6 +165,8 @@ For multi-step tasks, state a brief plan:
 
 Conventional commits (`feat` / `fix` / `refactor` / `perf` / `test` / `docs` / `chore` / `build` / `ci`).
 Imperative subject, body explains **why**. **Never** add `Co-Authored-By`. Commit/push only when asked.
+One bead per commit: stage only the files belonging to that bead and reference its ID in the
+subject when the work is tracked by a bead (e.g. `fix(cli): ... [nn-a1b2c]`).
 
 ## Pre-commit hooks
 
@@ -184,6 +186,29 @@ Clang-format and blank-line hooks exclude `extern/` — submodule files are not 
 - **NN-CLI** — JSON-config CLI; modes `train`/`predict`/`test`/`calibrate`; `--device cpu|gpu`. Sources in `NN-CLI_*Runner.*`, `main.cpp`. → `NN-CLI/AGENTS.md`
 - **NN-Server** — QTcpServer HTTP server; `CorePool` manages ANN/CNN instances thread-safely; request routing, JSON I/O, model loader, image processing. → `NN-Server/AGENTS.md`
 - **Common** — header-only config/result structs (`Common/Common_*.hpp`); INTERFACE library `NN_Common`.
+
+## Beads workflow
+
+All work MUST be tracked in Beads (`bd`). Per task:
+
+```
+(bd ready OR bd create) → bd update <id> --claim → implement → targeted checks → bd close <id>
+```
+
+1. **Always start with a bead (create if missing):** check `bd ready`; if no open bead
+   covers the task, create one with `bd create` (following
+   [docs/BEAD-NAMING.md](docs/BEAD-NAMING.md)) before editing any file. Decompose
+   multi-part work into one bead per deliverable/commit.
+2. **Claim and read:** `bd update <id> --claim` then `bd show <id>` — the bead is the spec.
+3. **Verify:** run the targeted checks in the bead's `## Verify` section.
+4. **Close the bead:** `bd close <id> --reason "..."` once the acceptance criteria pass.
+
+- Bead IDs, titles, body template, granularity, relations and type/priority/label rules:
+  [docs/BEAD-NAMING.md](docs/BEAD-NAMING.md). Project prefix: **`nn`**.
+- Commits stay governed by the commit conventions above: one bead per commit, reference the
+  bead ID in the subject when a commit is made, and do not commit/push unless asked.
+- The managed "Beads Issue Tracker" blocks below are subordinate to the repository's
+  explicit per-bead create/close rules above.
 
 <!-- BEGIN BEADS INTEGRATION v:1 profile:minimal hash:46cd31e7 -->
 ## Beads Issue Tracker
