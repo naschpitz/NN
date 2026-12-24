@@ -149,3 +149,11 @@ wiring):
 
 Use `build-dev/` instead of `build/` for a development build. Run a test binary
 directly from the repo root, e.g. `./build/NN-CLI/test_nncli`.
+
+### Pre-push hook
+
+Pushing runs `scripts/run-tests.sh` through `.beads/hooks/pre-push`. The gate builds
+the Release profile and runs the tests, aborting the push on failure. GPU-dependent
+suites (ANN, CNN and NN-Server endpoints) are skipped with a message when no OpenCL
+platform/device is available; the NN-CLI quick tests and NN-Server logger tests always
+run.

@@ -172,6 +172,14 @@ Push only when asked.
 - **clang-format** (v18.1.8) — excludes `extern/` and `libs/`
 - **Local blank-line script** (`scripts/ensure-blank-lines.py`) — ensures blank lines around if/else/try/catch in C/C++ — excludes `extern/` and `libs/`
 
+## Pre-push hook
+
+`.beads/hooks/pre-push` runs `scripts/run-tests.sh` after the beads block. The gate builds
+the Release profile (`./build.sh --release`) and runs the test binaries; a failure aborts
+the push. GPU-dependent suites (ANN, CNN and NN-Server endpoints) are skipped with a message
+when no OpenCL platform/device is available; `test_nncli` (quick) and `test_logger` always
+run.
+
 ## OpenCLWrapper
 
 Submodule at `ANN/extern/OpenCLWrapper` and `CNN/extern/OpenCLWrapper` (same remote, two working trees).
