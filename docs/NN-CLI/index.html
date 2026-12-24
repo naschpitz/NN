@@ -59,7 +59,7 @@
   <li><strong>Provide a JSON config</strong> — defines network architecture and training parameters</li>
   <li><strong>NN-CLI detects</strong> whether it's an ANN or CNN configuration</li>
   <li><strong>Choose a mode</strong> — <code>train</code>, <code>test</code>, <code>predict</code>, or <code>calibrate</code></li>
-  <li><strong>Supply data</strong> — JSON samples, IDX binary files, .nnmodel packages, or a single input</li>
+  <li><strong>Supply data</strong> — CLI samples or IDX files, config <code>train.samples</code>/<code>test.samples</code>, external validation via <code>--val-samples</code>/<code>train.validation.samples</code>, or .nnmodel packages for non-train modes</li>
   <li><strong>Get results</strong> — trained model JSON, test metrics, or prediction output</li>
 </ol>
 
@@ -77,7 +77,7 @@ NN-CLI --model-package trained_model.nnmodel \
  </code></pre>
 
 <div class="info-box">
-<strong>Note:</strong> Non-train modes (predict, test, calibrate) require a <code>.nnmodel</code> package — plain JSON configs are rejected. Use <code>tar -cf model.nnmodel model.json params.bin</code> to create one from a trained model.
+<strong>Note:</strong> Non-train modes (predict, test, calibrate) require a <code>.nnmodel</code> package — plain JSON configs are rejected. Use <code>tar -cf model.nnmodel model.json params.bin</code> to create one from a trained model. Test mode reads <code>test.samples</code> from the package config when <code>--samples</code> is omitted; <code>--mode test</code> is still required.
 </div>
 
 <h2>Explore the Documentation</h2>

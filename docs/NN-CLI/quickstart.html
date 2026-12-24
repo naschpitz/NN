@@ -79,7 +79,10 @@ make -j$(nproc)
 <span class="comment">#   --device, -d &lt;device&gt;  Device: 'cpu' or 'gpu' (overrides config file)</span>
 <span class="comment">#   --input, -i &lt;file&gt;     Path to JSON file with batch inputs (predict mode, required)</span>
 <span class="comment">#   --input-type &lt;type&gt;    Input data type: 'vector' or 'image' (overrides config file)</span>
-<span class="comment">#   --samples, -s &lt;file&gt;   Path to JSON file with samples (train/test modes)</span>
+<span class="comment">#   --samples, -s &lt;file&gt;   Path to JSON file with samples (train/test modes; overrides config)</span>
+<span class="comment">#                           Config fallbacks: train.samples (train), test.samples (test)</span>
+<span class="comment">#   --val-samples &lt;file&gt;   External validation manifest (train mode; disables internal split,</span>
+<span class="comment">#                           overrides train.validation.samples and train.validation.enabled)</span>
 <span class="comment">#   --idx-data &lt;file&gt;      Path to IDX3 data file (alternative to --samples)</span>
 <span class="comment">#   --idx-labels &lt;file&gt;    Path to IDX1 labels file (requires --idx-data)</span>
 <span class="comment">#   --output, -o &lt;dir&gt;     Output directory for all artifacts (auto-created)</span>
@@ -103,12 +106,14 @@ make -j$(nproc)
 <pre><code><span class="comment"># 1. Create a minimal config file</span>
 cat &gt; tiny_config.json &lt;&lt; <span class="string">'EOF'</span>
 {
+  <span class="string">"mode"</span>: <span class="string">"train"</span>,
   <span class="string">"layers"</span>: [
     { <span class="string">"numNeurons"</span>: <span class="number">2</span>, <span class="string">"actvFunc"</span>: <span class="string">"relu"</span> },
     { <span class="string">"numNeurons"</span>: <span class="number">4</span>, <span class="string">"actvFunc"</span>: <span class="string">"relu"</span> },
     { <span class="string">"numNeurons"</span>: <span class="number">1</span>, <span class="string">"actvFunc"</span>: <span class="string">"sigmoid"</span> }
   ],
   <span class="string">"train"</span>: {
+    <span class="string">"samples"</span>: <span class="string">"xor_samples.json"</span>,
     <span class="string">"numEpochs"</span>: <span class="number">100</span>,
     <span class="string">"batchSize"</span>: <span class="number">64</span>,
     <span class="string">"learningRate"</span>: <span class="number">0.1</span>
@@ -129,7 +134,10 @@ cat &gt; xor_samples.json &lt;&lt; <span class="string">'EOF'</span>
 <span class="string">EOF</span>
 
 <span class="comment"># 3. Train!</span>
-./build/NN-CLI --model tiny_config.json --mode train --samples xor_samples.json --log-level info
+./build/NN-CLI --model tiny_config.json --log-level info
+
+<span class="comment"># Optional: external validation override (train mode only)</span>
+./build/NN-CLI --model tiny_config.json --val-samples val_samples.json --log-level info
 </code></pre>
 
 <h2>Project Structure</h2>

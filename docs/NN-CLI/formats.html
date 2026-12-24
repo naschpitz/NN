@@ -150,6 +150,7 @@
   <tr><td><code>costFunction</code></td><td>object</td><td>No</td><td>Cost function configuration (default: squared difference)</td></tr>
   <tr><td><code>costFunction.type</code></td><td>string</td><td>No</td><td><code>squaredDifference</code> (default), <code>weightedSquaredDifference</code>, or <code>crossEntropy</code></td></tr>
   <tr><td><code>costFunction.weights</code></td><td>array</td><td>Weighted</td><td>Per-output-neuron weights (required when type is <code>weightedSquaredDifference</code>)</td></tr>
+  <tr><td><code>train.samples</code></td><td>string</td><td>No</td><td>Path to training sample manifest JSON. Used in train mode when no <code>--samples</code>/<code>--idx-data</code>/<code>--idx-labels</code> CLI option is given. Relative paths resolve against the config/package directory; absolute paths are used as-is</td></tr>
   <tr><td><code>train.numEpochs</code></td><td>int</td><td>Train</td><td>Number of epochs</td></tr>
   <tr><td><code>train.batchSize</code></td><td>int</td><td>No</td><td>Mini-batch size (default 64)</td></tr>
   <tr><td><code>train.fetchSize</code></td><td>int</td><td>No</td><td>Samples loaded per provider call, independent of batchSize (default 0 = auto). 0 = batchSize for BatchNorm CNN models, numWorkers otherwise. Reduces peak host RAM for InstanceNorm/no-norm models.</td></tr>
@@ -187,11 +188,12 @@
   <tr><td><code>train.augmentationTransforms.elasticDeformation</code></td><td>object</td><td>No</td><td>Elastic deformation config (disabled when alpha = 0)</td></tr>
   <tr><td><code>train.augmentationTransforms.elasticDeformation.alpha</code></td><td>float</td><td>No</td><td>Deformation intensity (default 0.0 = disabled)</td></tr>
   <tr><td><code>train.augmentationTransforms.elasticDeformation.sigma</code></td><td>float</td><td>No</td><td>Deformation field smoothness (default 5.0)</td></tr>
-  <tr><td><code>train.validation</code></td><td>object</td><td>No</td><td>Validation dataset split configuration (see below)</td></tr>
-  <tr><td><code>train.validation.enabled</code></td><td>bool</td><td>No</td><td>Enable validation split (default true)</td></tr>
+  <tr><td><code>train.validation</code></td><td>object</td><td>No</td><td>Validation configuration (see below)</td></tr>
+  <tr><td><code>train.validation.enabled</code></td><td>bool</td><td>No</td><td>Enable internal validation split (default true). An external validation path overrides this to true</td></tr>
   <tr><td><code>train.validation.autoSize</code></td><td>bool</td><td>No</td><td>Auto-select split ratio based on dataset size (default true). Ratios: &lt;1k samples = 20%, 1k-10k = 15%, 10k-100k = 10%, 100k-1M = 2%, &gt;1M = 1%</td></tr>
   <tr><td><code>train.validation.size</code></td><td>float</td><td>No</td><td>Fixed validation fraction, range 0.0-1.0 (default 0.15). Used when <code>autoSize</code> is false</td></tr>
   <tr><td><code>train.validation.checkInterval</code></td><td>int</td><td>No</td><td>Run validation every N epochs (default 1)</td></tr>
+  <tr><td><code>train.validation.samples</code></td><td>string</td><td>No</td><td>Path to external validation manifest JSON (nested under <code>train.validation</code>). Enables external validation, disables the internal split, ignores <code>autoSize</code>/<code>size</code>, and still honors <code>checkInterval</code>; <code>--val-samples</code> overrides this path</td></tr>
   <tr><td><code>train.monitoring</code></td><td>object</td><td>No</td><td>Training monitoring and early stopping configuration</td></tr>
   <tr><td><code>train.monitoring.enabled</code></td><td>bool</td><td>No</td><td>Enable training monitoring (default false)</td></tr>
   <tr><td><code>train.monitoring.checkInterval</code></td><td>int</td><td>No</td><td>Evaluate metrics every N epochs (default 5)</td></tr>
@@ -204,6 +206,7 @@
   <tr><td><code>numGPUs</code></td><td>int</td><td>No</td><td>Number of GPUs to use (0 = all available)</td></tr>
   <tr><td><code>parameters</code></td><td>object</td><td>Pred/Test</td><td>Deprecated — parameters are now stored in <code>params.bin</code> inside the <code>.nnmodel</code> package</td></tr>
   <tr><td><code>test</code></td><td>object</td><td>No</td><td>Test mode configuration</td></tr>
+  <tr><td><code>test.samples</code></td><td>string</td><td>No</td><td>Path to test sample manifest JSON. Serialized (resolved) into the <code>.nnmodel</code> package during training and used by test mode when no <code>--samples</code>/<code>--idx-data</code>/<code>--idx-labels</code> CLI option is given; <code>--samples</code> overrides it at runtime</td></tr>
   <tr><td><code>test.fetchSize</code></td><td>int</td><td>No</td><td>Fetch/streaming window for test/evaluation (default 64). Samples materialized per provider call — not an optimizer update boundary (test has none), purely a host-RAM window fanned out across workers/GPUs.</td></tr>
   <tr><td><code>calibrate</code></td><td>object</td><td>No</td><td>Calibration parameters for OOD detection threshold</td></tr>
   <tr><td><code>calibrate.idSampleCount</code></td><td>int</td><td>No</td><td>Number of in-distribution samples to use (default 500)</td></tr>
@@ -230,6 +233,27 @@
   }
 }
 </code></pre>
+
+<h3 id="config-sample-paths">Config Sample Paths</h3>
+<p>Sample-manifest paths can live in the config instead of being passed on the command line:</p>
+<pre><code>{
+  <span class="string">"train"</span>: {
+    <span class="string">"samples"</span>: <span class="string">"manifests/train.json"</span>,
+    <span class="string">"validation"</span>: {
+      <span class="string">"samples"</span>: <span class="string">"manifests/val.json"</span>,
+      <span class="string">"checkInterval"</span>: <span class="number">2</span>
+    }
+  },
+  <span class="string">"test"</span>: {
+    <span class="string">"samples"</span>: <span class="string">"manifests/test.json"</span>
+  }
+}</code></pre>
+<ul>
+  <li><strong>Path resolution:</strong> Relative config paths (<code>train.samples</code>, <code>train.validation.samples</code>, <code>test.samples</code>) resolve against the directory containing the config file. For a <code>.nnmodel</code> package, embedded relative paths resolve against the package directory. Absolute paths are used as-is. Relative CLI paths (<code>--samples</code>, <code>--val-samples</code>, <code>--idx-data</code>, <code>--idx-labels</code>) resolve against the current working directory.</li>
+  <li><strong>Precedence:</strong> <code>--samples</code> and <code>--idx-data</code>/<code>--idx-labels</code> are CLI overrides and win over config sample paths in both train and test modes; the existing <code>--samples</code> vs <code>--idx-data</code> conflict rules are unchanged. <code>--val-samples</code> wins over <code>train.validation.samples</code> and is valid only in train mode.</li>
+  <li><strong>External validation override:</strong> Any external validation path (<code>--val-samples</code> or <code>train.validation.samples</code>) disables the internal stratified split, keeps the full training manifest with the configured augmentation (validation samples are never augmented), overrides <code>train.validation.enabled</code> to true, ignores <code>autoSize</code>/<code>size</code>, and honors <code>checkInterval</code>. Validation loss, best epoch, <code>best_model.nnmodel.tar</code>, <code>numValidationSamples</code> and TrainMonitor early stopping all use the external manifest.</li>
+  <li><strong><code>test.samples</code> in the package:</strong> The resolved <code>test.samples</code> path is serialized into <code>model.json</code> when the <code>.nnmodel</code> package is written, so it round-trips with the package. Test mode uses it when no CLI sample option is given; <code>--samples</code> remains the runtime override. Because the package config was trained with <code>mode: "train"</code>, <code>--mode test</code> is still required.</li>
+</ul>
 
 <h2 id="cnn-config">2. CNN Configuration JSON</h2>
 <pre><code>{
@@ -461,7 +485,7 @@
 <h2 id="output-format">6. Output Formats</h2>
 
 <h3>Training Output</h3>
-<p>Training produces a <code>.nnmodel</code> package (tar archive with <code>model.json</code> + <code>params.bin</code>). The <code>model.json</code> contains the architecture, metadata, and config fields — <code>inputType</code>, <code>outputType</code>, <code>progressReports</code>, and <code>saveModelInterval</code> are persisted so predict/test can reload them. Parameters are stored separately in <code>params.bin</code> (the old embedded-parameter format is no longer supported).</p>
+<p>Training produces a <code>.nnmodel</code> package (tar archive with <code>model.json</code> + <code>params.bin</code>). The <code>model.json</code> contains the architecture, metadata, and config fields — <code>inputType</code>, <code>outputType</code>, <code>progressReports</code>, and <code>saveModelInterval</code> are persisted so predict/test can reload them. When configured, the resolved <code>test.samples</code> path is serialized into <code>model.json</code> as well, so test mode can use it from the package; <code>--samples</code> remains the runtime override. Parameters are stored separately in <code>params.bin</code> (the old embedded-parameter format is no longer supported).</p>
 <pre><code>{
   <span class="string">"mode"</span>: <span class="string">"train"</span>,
   <span class="string">"device"</span>: <span class="string">"cpu"</span>,

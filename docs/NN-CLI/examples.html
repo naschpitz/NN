@@ -124,7 +124,11 @@
 
 <div class="card">
 <h3>Testing</h3>
-<pre><code><span class="func">NN-CLI</span> -c trained_cnn.nnmodel -m test -s test_samples.json</code></pre>
+<pre><code><span class="comment"># Uses test.samples embedded in the package config (--mode test is still required)</span>
+<span class="func">NN-CLI</span> --model-package trained_cnn.nnmodel --mode test
+
+<span class="comment"># Runtime sample override (wins over the package's test.samples)</span>
+<span class="func">NN-CLI</span> --model-package trained_cnn.nnmodel --mode test --samples test_samples.json</code></pre>
 <p><strong>Output:</strong> Test results including sample count, average loss, accuracy, and — for classification tasks — a confusion matrix (per-class TP/FP/FN/TN, precision/recall/F1, plus macro/micro/weighted averages).</p>
 </div>
 
@@ -316,7 +320,55 @@
 <strong>Calibration workflow:</strong> Train → calibrate → deploy. The threshold is specific to the trained checkpoint — retrain the model, rerun calibration. Use <code>--no-fetch</code> to skip auto-downloading OOD datasets.
 </div>
 
-<h2 id="tips">8. Tips &amp; Best Practices</h2>
+<h2 id="config-sample-paths">8. Config-Driven Sample Paths and External Validation</h2>
+<p>Sample-manifest paths can be defined in the config instead of being passed on the command line.</p>
+
+<div class="card">
+<h3>Configuration</h3>
+<pre><code><span class="comment">// config.json (excerpt)</span>
+{
+  <span class="keyword">"mode"</span>: <span class="string">"train"</span>,
+  <span class="keyword">"device"</span>: <span class="string">"cpu"</span>,
+  <span class="keyword">"train"</span>: {
+    <span class="keyword">"samples"</span>: <span class="string">"manifests/train.json"</span>,
+    <span class="keyword">"validation"</span>: {
+      <span class="keyword">"enabled"</span>: <span class="keyword">false</span>,
+      <span class="keyword">"samples"</span>: <span class="string">"manifests/val.json"</span>,
+      <span class="keyword">"checkInterval"</span>: <span class="number">2</span>
+    },
+    <span class="comment">// ... training hyperparameters</span>
+  },
+  <span class="keyword">"test"</span>: {
+    <span class="keyword">"samples"</span>: <span class="string">"manifests/test.json"</span>
+  }
+}</code></pre>
+<p>Relative config paths resolve against the config-file directory; absolute paths are used as-is. CLI <code>--samples</code>/<code>--idx-data</code> override <code>train.samples</code>/<code>test.samples</code>, and <code>--val-samples</code> overrides <code>train.validation.samples</code>.</p>
+</div>
+
+<div class="card">
+<h3>Config-driven training</h3>
+<pre><code><span class="comment"># mode, device, inputType and train.samples come from the config</span>
+<span class="func">NN-CLI</span> --model config.json --log-level info
+
+<span class="comment"># External validation override (wins over train.validation.samples)</span>
+<span class="func">NN-CLI</span> --model config.json --val-samples val_samples.json --log-level info
+
+<span class="comment"># CLI sample override (wins over train.samples)</span>
+<span class="func">NN-CLI</span> --model config.json --samples train_samples.json --log-level info</code></pre>
+<p>Any external validation path (<code>--val-samples</code> or <code>train.validation.samples</code>) disables the internal stratified split, trains on the full training manifest with the configured augmentation (validation samples are never augmented), overrides <code>train.validation.enabled</code> to true, ignores <code>autoSize</code>/<code>size</code>, and honors <code>checkInterval</code>. Validation loss, best epoch, best model, <code>numValidationSamples</code> and TrainMonitor early stopping all follow the external manifest.</p>
+</div>
+
+<div class="card">
+<h3>Config-driven testing</h3>
+<pre><code><span class="comment"># Uses test.samples embedded in the package; --mode test is still required</span>
+<span class="func">NN-CLI</span> --model-package trained_model.nnmodel --mode test
+
+<span class="comment"># Runtime sample override (wins over test.samples)</span>
+<span class="func">NN-CLI</span> --model-package trained_model.nnmodel --mode test --samples test_samples.json</code></pre>
+<p>The model config comes from the package's <code>model.json</code>. Training serializes the resolved <code>test.samples</code> into the package so test mode can consume it; <code>--samples</code> remains the runtime override. <code>--mode</code>, <code>--input-type</code> and <code>--device</code> are optional overrides when the config supplies them, but <code>--mode test</code> is required because the package config was trained with <code>mode: "train"</code>.</p>
+</div>
+
+<h2 id="tips">9. Tips &amp; Best Practices</h2>
 
 <div class="tip-box">
 <strong>Learning Rate:</strong> Start with small values (0.001–0.1) and adjust based on training loss. Too high causes divergence; too low causes slow convergence.

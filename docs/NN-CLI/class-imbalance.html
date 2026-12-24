@@ -73,10 +73,10 @@
 <h2>How validation and test weight their loss</h2>
 <p>A subtle but important point: <strong>the reported loss and the reported accuracy are separate things.</strong> The confusion matrix (accuracy, precision, recall, F1) is always computed <em>unweighted</em> — argmax doesn't care about weights. But the <em>loss</em> reported during validation and test <strong>is</strong> class-weighted, computed from each set's <em>own</em> class distribution via the same balanced formula.</p>
 <ul>
-  <li><strong>Validation</strong> weights its loss unconditionally (it must use real, non-augmented held-out images, so oversampling isn't an option — weighting is the only way to keep the minority class from being drowned out of a single scalar loss).</li>
+  <li><strong>Validation</strong> weights its loss unconditionally over its validation manifest — whether the automatic internal split or an external <code>train.validation.samples</code> / <code>--val-samples</code> set (external validation samples are never augmented), so oversampling isn't an option — weighting is the only way to keep the minority class from being drowned out of a single scalar loss.</li>
   <li><strong>Test</strong> does the same, recomputing weights from the test set's own distribution.</li>
 </ul>
-<p>Consequence: validation loss and test loss are <strong>directly comparable only when test reuses the validation split</strong>. Run test against a different dataset and its weighted loss will differ in value even for an identical model — the <em>method</em> (class-weighted) is the invariant, the number is adaptive per dataset.</p>
+<p>Consequence: validation loss and test loss are <strong>directly comparable only when test reuses the validation set</strong> (the same internal split or external validation manifest). Run test against a different dataset and its weighted loss will differ in value even for an identical model — the <em>method</em> (class-weighted) is the invariant, the number is adaptive per dataset.</p>
 
 <h2>Worked intuition: prevalence drives the error mix</h2>
 <p>On a 1:15 dataset, even a model with a <em>lower</em> false-positive rate than false-negative <em>rate</em> can produce far more false positives in <em>absolute</em> terms, simply because there are 15× more negative samples to misclassify. If your test shows, say, a 6% false-positive rate on the majority class versus a 2% false-negative rate on the minority, the raw counts will favour FP roughly 15:2 — not because the model is biased toward FP, but because prevalence multiplies the rate. The confusion matrix's per-class recall/precision rows make this visible where a single accuracy number hides it.</p>
@@ -86,10 +86,10 @@
   <li>Choose <strong>one</strong> imbalance strategy: <code>balanceAugmentation</code> <em>or</em> <code>autoClassWeights</code> — not both.</li>
   <li>Evaluate with the <strong>confusion matrix</strong>; use <strong>macro</strong> as the headline, <strong>weighted</strong> for deployment realism.</li>
   <li>Decide whether a miss or a false alarm costs more, and read per-class recall vs precision accordingly.</li>
-  <li>Remember validation/test losses are class-weighted and adaptive per dataset; compare values only on the same split.</li>
+  <li>Remember validation/test losses are class-weighted and adaptive per dataset; compare values only on the same validation/test set.</li>
 </ul>
 
-<p>See also: <a href="formats.html">Data Formats</a> for the <code>balanceAugmentation</code> / <code>autoClassWeights</code> / <code>costFunction.weights</code> config options and the confusion-matrix JSON shape, and <a href="../ANN/math-cost.html">Cost Functions</a> for how per-output weights enter the loss.</p>
+<p>See also: <a href="formats.html">Data Formats</a> for the <code>balanceAugmentation</code> / <code>autoClassWeights</code> / <code>costFunction.weights</code> config options, the confusion-matrix JSON shape, and config sample paths / external validation (<code>train.validation.samples</code>, <code>--val-samples</code>); and <a href="../ANN/math-cost.html">Cost Functions</a> for how per-output weights enter the loss.</p>
 
 </main>
 </div>

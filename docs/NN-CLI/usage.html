@@ -50,7 +50,8 @@
 <h2 id="synopsis">1. Synopsis</h2>
 <pre><code>NN-CLI --model &lt;file&gt; [--mode &lt;mode&gt;] [--device &lt;device&gt;]
        [--input &lt;file&gt;] [--input-type &lt;type&gt;]
-       [--samples &lt;file&gt;] [--idx-data &lt;file&gt; --idx-labels &lt;file&gt;]
+       [--samples &lt;file&gt;] [--val-samples &lt;file&gt;]
+       [--idx-data &lt;file&gt; --idx-labels &lt;file&gt;]
        [--output &lt;dir&gt;] [--output-type &lt;type&gt;]
        [--log-level &lt;level&gt;] [--gpu-profile]
    or
@@ -70,7 +71,8 @@ NN-CLI --model-package &lt;file&gt; [--mode &lt;mode&gt;] [--device &lt;device&g
   <tr><td><code>--device</code></td><td><code>-d</code></td><td>string</td><td><code>cpu</code></td><td><code>cpu</code> or <code>gpu</code></td></tr>
   <tr><td><code>--input</code></td><td><code>-i</code></td><td>file</td><td>—</td><td>Input JSON for predict mode</td></tr>
   <tr><td><code>--input-type</code></td><td>—</td><td>string</td><td><code>vector</code></td><td><code>vector</code> or <code>image</code> (overrides config)</td></tr>
-  <tr><td><code>--samples</code></td><td><code>-s</code></td><td>file</td><td>—</td><td>Training/test samples (JSON)</td></tr>
+  <tr><td><code>--samples</code></td><td><code>-s</code></td><td>file</td><td>—</td><td>Training/test samples (JSON); overrides config <code>train.samples</code> / <code>test.samples</code></td></tr>
+  <tr><td><code>--val-samples</code></td><td>—</td><td>file</td><td>—</td><td>External validation manifest (JSON, train mode only); overrides <code>train.validation.samples</code> and enables external validation</td></tr>
   <tr><td><code>--idx-data</code></td><td>—</td><td>file</td><td>—</td><td>IDX3 data file (e.g. MNIST images)</td></tr>
   <tr><td><code>--idx-labels</code></td><td>—</td><td>file</td><td>—</td><td>IDX1 labels file (requires <code>--idx-data</code>)</td></tr>
   <tr><td><code>--output</code></td><td><code>-o</code></td><td>dir</td><td>auto</td><td>Output directory for all artifacts (auto-created)</td></tr>
@@ -84,9 +86,11 @@ NN-CLI --model-package &lt;file&gt; [--mode &lt;mode&gt;] [--device &lt;device&g
 
 <div class="card">
 <h3><span class="badge-blue">train</span></h3>
-<p>Trains the network on provided samples. Requires <code>--samples</code> or <code>--idx-data</code>/<code>--idx-labels</code>. Outputs a trained model <code>.nnmodel.tar</code> package to <code>--output</code> (a directory, auto-created). All artifacts — the final trained model, checkpoints, and the best model — land inside it; see <a href="#output">Output Behaviour</a> for the file layout. Before training begins, a <a href="#training-summary">training summary</a> is displayed in the Model Info panel showing the full configuration. If <a href="#validation">validation</a> is enabled (the default), a stratified validation split is created and validation loss is reported during training.</p>
-<pre><code>NN-CLI --model config.json --mode train --samples samples.json
-NN-CLI --model config.json --mode train --idx-data images.idx3 --idx-labels labels.idx1
+<p>Trains the network on provided samples. Samples come from <code>--samples</code> or <code>--idx-data</code>/<code>--idx-labels</code>, or from the config's <code>train.samples</code> fallback; if no source is supplied, training fails with a clear error. Outputs a trained model <code>.nnmodel.tar</code> package to <code>--output</code> (a directory, auto-created). All artifacts — the final trained model, checkpoints, and the best model — land inside it; see <a href="#output">Output Behaviour</a> for the file layout. Before training begins, a <a href="#training-summary">training summary</a> is displayed in the Model Info panel showing the full configuration. If <a href="#validation">validation</a> is enabled (the default), a stratified validation split is created and validation loss is reported during training; an external validation manifest from <code>--val-samples</code> or <code>train.validation.samples</code> disables that internal split and drives validation loss, best model and monitoring instead.</p>
+<pre><code>NN-CLI --model config.json --log-level info
+NN-CLI --model config.json --samples samples.json --log-level info
+NN-CLI --model config.json --val-samples val_samples.json --log-level info
+NN-CLI --model config.json --idx-data images.idx3 --idx-labels labels.idx1
 </code></pre>
 </div>
 
@@ -99,8 +103,9 @@ NN-CLI --model config.json --mode train --idx-data images.idx3 --idx-labels labe
 
 <div class="card">
 <h3><span class="badge-orange">test</span></h3>
-<p>Evaluates loss on a test set. Requires <code>--samples</code> or IDX files and a <code>.nnmodel</code> package (plain JSON configs are rejected). Prints test metrics (sample count, average loss, accuracy) and, for classification tasks, a <strong>confusion matrix</strong> — a per-class table of TP/FP/FN/TN with precision, recall, F1, and support, plus macro/micro/support-weighted averages. Results are also saved to <code>test_&lt;samples_basename&gt;.json</code> in the output directory (default: <code>output/</code> next to the samples file; override with <code>--output</code>). See <a href="formats.html#test-output">Formats → Test Output</a> for the JSON shape.</p>
-<pre><code>NN-CLI --model-package trained_model.nnmodel --mode test --samples test_samples.json
+<p>Evaluates loss on a test set. Requires a <code>.nnmodel</code> package (plain JSON configs are rejected); the model config comes from the package's <code>model.json</code>. Test samples come from <code>--samples</code> or IDX files, or from the package config's <code>test.samples</code> fallback; <code>--samples</code> remains the runtime override over <code>test.samples</code>. Because the package config was trained with <code>mode: "train"</code>, <code>--mode test</code> is still required. Prints test metrics (sample count, average loss, accuracy) and, for classification tasks, a <strong>confusion matrix</strong> — a per-class table of TP/FP/FN/TN with precision, recall, F1, and support, plus macro/micro/support-weighted averages. Results are also saved to <code>test_&lt;samples_basename&gt;.json</code> in the output directory (default: <code>output/</code> next to the chosen samples manifest; override with <code>--output</code>). See <a href="formats.html#test-output">Formats → Test Output</a> for the JSON shape.</p>
+<pre><code>NN-CLI --model-package trained_model.nnmodel --mode test
+NN-CLI --model-package trained_model.nnmodel --mode test --samples test_samples.json
 </code></pre>
 </div>
 
@@ -124,6 +129,15 @@ NN-CLI --model config.json --mode train --idx-data images.idx3 --idx-labels labe
 </table>
 <p>The score has limited discrimination on a 2-class head (<code>E ≈ −max(z₀, z₁)</code> up to a small correction). It reliably catches obvious failure modes (all-black input, very dark photos) but doesn't cleanly flag every OOD input. For tighter gating, consider a higher-capacity dense head or training with outlier exposure.</p>
 </div>
+
+<h3>Config-driven sample paths and precedence</h3>
+<p>Configs can supply sample manifests: <code>train.samples</code>, <code>train.validation.samples</code> (nested under <code>train.validation</code>), and <code>test.samples</code>. Relative config paths resolve against the config-file directory (or the package directory for paths embedded in a <code>.nnmodel</code>); absolute paths are used as-is. Relative CLI paths resolve against the current working directory.</p>
+<ul>
+  <li><code>--samples</code> and <code>--idx-data</code>/<code>--idx-labels</code> are CLI overrides and win over config sample paths in both train and test modes; the existing <code>--samples</code> vs <code>--idx-data</code> conflict rules are unchanged.</li>
+  <li><code>--val-samples</code> wins over <code>train.validation.samples</code> and is valid only in train mode; using it outside train mode is an error.</li>
+  <li><code>test.samples</code> is serialized (resolved) into the <code>.nnmodel</code> package during training; test mode reads it from the package when no CLI sample option is given.</li>
+</ul>
+<p><code>--mode</code>, <code>--input-type</code> and <code>--device</code> are optional overrides when the config supplies them. For test mode the package config was trained with <code>mode: "train"</code>, so <code>--mode test</code> remains required.</p>
 
 <h2 id="devices">4. Devices</h2>
 <table>
@@ -149,7 +163,7 @@ NN-CLI --model config.json --mode train --idx-data images.idx3 --idx-labels labe
   <li><strong>Best model</strong> — <code>best_model.nnmodel.tar</code> (overwritten whenever a new best loss is found)</li>
   <li><strong>Checkpoints</strong> — <code>checkpoint_E-&lt;n&gt;_L-&lt;loss&gt;.nnmodel.tar</code> every <code>saveModelInterval</code> epochs (default 10)</li>
 </ul>
-<p>With <code>--output &lt;dir&gt;</code>, all three land inside <code>&lt;dir&gt;</code>. If <code>--output</code> is omitted, the directory defaults to <code>output/</code> next to the samples file (or the IDX data file). Each <code>.nnmodel.tar</code> package contains <code>model.json</code> and <code>params.bin</code>.</p>
+<p>With <code>--output &lt;dir&gt;</code>, all three land inside <code>&lt;dir&gt;</code>. If <code>--output</code> is omitted, the directory defaults to <code>output/</code> next to the chosen samples manifest (the CLI <code>--samples</code>/<code>--idx-data</code> file or the config <code>train.samples</code> path). Each <code>.nnmodel.tar</code> package contains <code>model.json</code> and <code>params.bin</code>.</p>
 
 <h3>Predict Output</h3>
 <p>The prediction result is written inside the output directory: <code>predict_&lt;input_basename&gt;.json</code> for vector output, or a <code>predict_&lt;input_basename&gt;/</code> folder for image output. With <code>--output &lt;dir&gt;</code> it lands inside <code>&lt;dir&gt;</code>; otherwise it defaults to <code>output/</code> next to the input file. The directory is created automatically.</p>
@@ -169,7 +183,7 @@ NN-CLI --model config.json --mode train --idx-data images.idx3 --idx-labels labe
 <p><code>logits</code> are the raw values that feed the final activation. Use them to compute calibration / out-of-distribution scores (max-logit, logit-norm, free-energy <code>−log Σ exp(zᵢ)</code>) that softmax discards because softmax is shift-invariant.</p>
 
 <h3>Test Output</h3>
-<p>Test results are written to <code>test_&lt;samples_basename&gt;.json</code> inside the output directory. With <code>--output &lt;dir&gt;</code> it lands inside <code>&lt;dir&gt;</code>; otherwise it defaults to <code>output/</code> next to the samples file (the directory is created automatically). The same metrics printed to the console — scalar test metrics plus the confusion matrix — are persisted as a single JSON object; see <a href="formats.html#test-output">Formats → Test Output</a> for the full schema.</p>
+<p>Test results are written to <code>test_&lt;samples_basename&gt;.json</code> inside the output directory. With <code>--output &lt;dir&gt;</code> it lands inside <code>&lt;dir&gt;</code>; otherwise it defaults to <code>output/</code> next to the chosen samples manifest (CLI <code>--samples</code>/<code>--idx-data</code> or the package config's <code>test.samples</code>; the directory is created automatically). The same metrics printed to the console — scalar test metrics plus the confusion matrix — are persisted as a single JSON object; see <a href="formats.html#test-output">Formats → Test Output</a> for the full schema.</p>
 
 <h2 id="training-summary">7. Training Summary</h2>
 <p>Before training begins, NN-CLI populates the <strong>Model Info panel</strong> (top-left quadrant of the TUI) with a summary of the full training configuration. This lets you verify that all settings are correct before committing to a potentially long training run.</p>
@@ -190,10 +204,21 @@ NN-CLI --model config.json --mode train --idx-data images.idx3 --idx-labels labe
 <p>The Model Info panel also shows a <strong>Loss Reference</strong> section with per-class loss reference values (log loss targets based on <code>numClasses</code>).</p>
 
 <h2 id="validation">8. Validation Dataset</h2>
-<p>NN-CLI supports automatic validation dataset splitting. When enabled (the default), a portion of the training samples is held out for validation. After each epoch (or every N epochs, controlled by <code>checkInterval</code>), the model is evaluated on the validation set and the validation loss is reported.</p>
+<p>NN-CLI supports validation from either an automatic internal split or an external validation manifest. When validation is enabled (the default) and no external validation path is supplied, a portion of the training samples is held out for validation. After each epoch (or every N epochs, controlled by <code>checkInterval</code>), the model is evaluated on the validation set and the validation loss is reported.</p>
+
+<h3>External validation manifest</h3>
+<p>Supply an external validation manifest with <code>--val-samples</code> (train mode only) or <code>train.validation.samples</code> (nested under <code>train.validation</code>). Any external validation path:</p>
+<ul>
+  <li>disables the internal stratified split and removes no training entries — training consumes the full training manifest with the configured augmentation, and validation samples are never augmented;</li>
+  <li>enables validation even when <code>train.validation.enabled</code> is <code>false</code>;</li>
+  <li>ignores <code>autoSize</code> and <code>size</code>; <code>checkInterval</code> still applies;</li>
+  <li>drives validation loss, best epoch, <code>best_model.nnmodel.tar</code>, <code>numValidationSamples</code>, and TrainMonitor early stopping from the external manifest;</li>
+  <li>follows precedence: <code>--val-samples</code> wins over <code>train.validation.samples</code>. Relative config paths resolve against the config/package directory, absolute paths are used as-is, and relative CLI paths resolve against the current working directory.</li>
+</ul>
+<p>When no external validation path is present, the internal split behavior below is unchanged.</p>
 
 <h3>Auto-sizing</h3>
-<p>When <code>autoSize</code> is true (the default), the validation split ratio is chosen automatically based on the total dataset size:</p>
+<p>For the internal split, when <code>autoSize</code> is true (the default), the validation split ratio is chosen automatically based on the total dataset size:</p>
 <table>
   <tr><th>Dataset Size</th><th>Validation Ratio</th></tr>
   <tr><td>&lt; 1,000 samples</td><td>20%</td></tr>
@@ -205,7 +230,7 @@ NN-CLI --model config.json --mode train --idx-data images.idx3 --idx-labels labe
 <p>Set <code>autoSize</code> to false and specify <code>size</code> (0.0--1.0) to use a fixed ratio instead.</p>
 
 <h3>Stratified splitting</h3>
-<p>The split is stratified, meaning it preserves the class distribution from the original dataset in both the training and validation subsets. The split is also deterministic -- the same dataset and configuration always produce the same split.</p>
+<p>The internal split is stratified, meaning it preserves the class distribution from the original dataset in both the training and validation subsets. The split is also deterministic -- the same dataset and configuration always produce the same split.</p>
 
 <h3>Output</h3>
 <p>Validation loss appears as a <strong>column</strong> in the Epochs table (bottom-left panel). Each epoch row shows the epoch loss, validation loss (or <code>-</code> if validation was not performed for that epoch), a <code>✓</code> marker in the <strong>Best</strong> column if it is a new best epoch, and the completion timestamp. The table auto-scrolls to the newest row as training progresses.</p>
@@ -326,7 +351,10 @@ NN-CLI --model config.json --mode train --idx-data images.idx3 --idx-labels labe
   <tr><td>Non-train mode without .nnmodel</td><td>"Error: <em>mode</em> mode requires a .nnmodel package (not a plain .json)."</td></tr>
   <tr><td>Invalid device</td><td>"Error: Device must be 'cpu' or 'gpu'."</td></tr>
   <tr><td>Predict without <code>--input</code></td><td>(validated at runtime — input file must be provided)</td></tr>
-  <tr><td>Both <code>--samples</code> and <code>--idx-data</code></td><td>(validated at runtime — cannot use both)</td></tr>
+  <tr><td>Both <code>--samples</code> and <code>--idx-data</code></td><td>"Error: Cannot use both --samples and --idx-data. Choose one format."</td></tr>
+  <tr><td><code>--val-samples</code> outside train mode</td><td>"Error: --val-samples can only be used in train mode."</td></tr>
+  <tr><td>No sample source (no <code>--samples</code>/<code>--idx-data</code> and no config fallback)</td><td>"Error: <em>mode</em> requires either --samples (JSON) or --idx-data and --idx-labels (IDX), or train.samples/test.samples in the config."</td></tr>
+  <tr><td>Missing/unreadable external validation manifest</td><td>"Error: Failed to load external validation samples ..."</td></tr>
   <tr><td>Invalid IDX magic number</td><td>"Invalid IDX file format"</td></tr>
   <tr><td>Input size mismatch (CNN)</td><td>"Input size does not match expected input shape size"</td></tr>
   <tr><td>Embedded parameters in JSON</td><td>"The embedded-parameter format is no longer supported."</td></tr>
