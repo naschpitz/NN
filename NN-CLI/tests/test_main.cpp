@@ -29,6 +29,7 @@ void runCNNGPUDiagnosticTests();
 void runCNNGPUISICTests();
 void runCNNGPUMNISTTests();
 void runCNNGPUSaveLoadTests();
+void runCNNGPUValidationTests();
 
 // Other tests
 void runErrorTests();
@@ -89,6 +90,7 @@ int main(int argc, char* argv[])
   runCNNGPUISICTests();
   runCNNGPUMNISTTests();
   runCNNGPUSaveLoadTests();
+  runCNNGPUValidationTests();
 
   std::cout << std::endl;
   std::cout << "=== Augmentation Tests ===" << std::endl;

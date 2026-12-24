@@ -674,6 +674,7 @@ void GPUBufferManager<T>::syncParametersToGPU()
 
   // Sync  dense parameters to GPU
   if (this->annGPUWorker) {
+    this->annGPUWorker->bufferManager->setParameters(this->parameters.denseParams);
     this->annGPUWorker->bufferManager->syncParametersToGPU();
   }
 }
