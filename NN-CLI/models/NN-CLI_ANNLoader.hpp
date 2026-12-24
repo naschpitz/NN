@@ -31,12 +31,14 @@ namespace NN_CLI
       // Load ANN model from pre-parsed JSON.
       static ANN::CoreConfig<float> loadModel(const nlohmann::json& json,
                                               std::optional<Common::ModeType> modeType = std::nullopt,
-                                              std::optional<Common::DeviceType> deviceType = std::nullopt);
+                                              std::optional<Common::DeviceType> deviceType = std::nullopt,
+                                              const std::string& baseDir = "");
 
       // Load ANN model from .nnmodel package (JSON + binary parameters).
       static ANN::CoreConfig<float> loadModelPackage(const nlohmann::json& json, const std::vector<char>& binParams,
                                                      std::optional<Common::ModeType> modeType = std::nullopt,
-                                                     std::optional<Common::DeviceType> deviceType = std::nullopt);
+                                                     std::optional<Common::DeviceType> deviceType = std::nullopt,
+                                                     const std::string& baseDir = "");
 
       // Load ANN samples from JSON (supports image paths when ioConfig.inputType/outputType is IMAGE)
       static ANN::Samples<float> loadSamples(const std::string& samplesFilePath, const IOConfig& ioConfig,

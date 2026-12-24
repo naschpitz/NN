@@ -57,14 +57,15 @@ namespace NN_CLI
       // Load data augmentation config from trainConfig (file-path wrapper).
       static AugmentationConfig loadAugmentationConfig(const std::string& configFilePath);
 
-      // Load data augmentation config from pre-parsed JSON.
-      static AugmentationConfig loadAugmentationConfig(const nlohmann::json& json);
+      // Load data augmentation config from pre-parsed JSON, resolving relative sample manifest paths against baseDir.
+      static AugmentationConfig loadAugmentationConfig(const nlohmann::json& json, const std::string& baseDir = "");
 
-      // Load training configuration (numEpochs, learningRate, optimizer, scheduler, monitoring) from pre-parsed JSON.
-      static Common::TrainConfig<float> loadTrainConfig(const nlohmann::json& json);
+      // Load training configuration (numEpochs, learningRate, optimizer, scheduler, monitoring) from pre-parsed JSON,
+      // resolving relative sample manifest paths against baseDir.
+      static Common::TrainConfig<float> loadTrainConfig(const nlohmann::json& json, const std::string& baseDir = "");
 
-      // Load test configuration from pre-parsed JSON.
-      static Common::TestConfig loadTestConfig(const nlohmann::json& json);
+      // Load test configuration from pre-parsed JSON, resolving relative sample manifest paths against baseDir.
+      static Common::TestConfig loadTestConfig(const nlohmann::json& json, const std::string& baseDir = "");
 
       // Load calibrate configuration from pre-parsed JSON.
       static Common::CalibrateConfig loadCalibrateConfig(const nlohmann::json& json);

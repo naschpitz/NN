@@ -19,13 +19,15 @@ namespace NN_CLI
                                               std::optional<Common::ModeType> modeType,
                                               std::optional<Common::DeviceType> deviceType)
   {
-    return loadModel(Loader::parseConfigFile(configFilePath), modeType, deviceType);
+    nlohmann::json json = Loader::parseConfigFile(configFilePath);
+    std::string baseDir = QFileInfo(QString::fromStdString(configFilePath)).absolutePath().toStdString();
+    return loadModel(json, modeType, deviceType, baseDir);
   }
 
   //===================================================================================================================//
 
   ANN::CoreConfig<float> ANNLoader::loadModel(const nlohmann::json& json, std::optional<Common::ModeType> modeType,
-                                              std::optional<Common::DeviceType> deviceType)
+                                              std::optional<Common::DeviceType> deviceType, const std::string& baseDir)
   {
     ANN::CoreConfig<float> coreConfig;
 
@@ -75,9 +77,9 @@ namespace NN_CLI
       }
     }
 
-    coreConfig.trainConfig = Loader::loadTrainConfig(json);
+    coreConfig.trainConfig = Loader::loadTrainConfig(json, baseDir);
 
-    coreConfig.testConfig = Loader::loadTestConfig(json);
+    coreConfig.testConfig = Loader::loadTestConfig(json, baseDir);
 
     coreConfig.calibrateConfig = Loader::loadCalibrateConfig(json);
 
@@ -94,10 +96,11 @@ namespace NN_CLI
 
   ANN::CoreConfig<float> ANNLoader::loadModelPackage(const nlohmann::json& json, const std::vector<char>& binParams,
                                                      std::optional<Common::ModeType> modeType,
-                                                     std::optional<Common::DeviceType> deviceType)
+                                                     std::optional<Common::DeviceType> deviceType,
+                                                     const std::string& baseDir)
   {
     // 1. Call the existing JSON-only version to parse architecture/config
-    auto coreConfig = loadModel(json, modeType, deviceType);
+    auto coreConfig = loadModel(json, modeType, deviceType, baseDir);
 
     // 2. If binary params provided, overwrite parameters from binary data
     if (!binParams.empty()) {

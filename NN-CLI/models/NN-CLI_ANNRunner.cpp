@@ -118,12 +118,19 @@ int ANNRunner::train()
   int inputC = this->ioConfig.hasInputShape() ? static_cast<int>(this->ioConfig.inputC) : 0;
   int inputH = this->ioConfig.hasInputShape() ? static_cast<int>(this->ioConfig.inputH) : 0;
   int inputW = this->ioConfig.hasInputShape() ? static_cast<int>(this->ioConfig.inputW) : 0;
+  int outputC = this->ioConfig.hasOutputShape() ? static_cast<int>(this->ioConfig.outputC) : 0;
+  int outputH = this->ioConfig.hasOutputShape() ? static_cast<int>(this->ioConfig.outputH) : 0;
+  int outputW = this->ioConfig.hasOutputShape() ? static_cast<int>(this->ioConfig.outputW) : 0;
+
+  const std::string configSamplePath =
+    NN_CLI::RunnerUtils::resolveConfigSampleFallback(this->parser, this->coreConfig.trainConfig.samples);
 
   if (this->parser.isSet("samples")) {
     inputFilePath = this->parser.value("samples");
-    int outputC = this->ioConfig.hasOutputShape() ? static_cast<int>(this->ioConfig.outputC) : 0;
-    int outputH = this->ioConfig.hasOutputShape() ? static_cast<int>(this->ioConfig.outputH) : 0;
-    int outputW = this->ioConfig.hasOutputShape() ? static_cast<int>(this->ioConfig.outputW) : 0;
+    dataLoader.loadManifest(inputFilePath.toStdString(), this->ioConfig, inputC, inputH, inputW, outputC, outputH,
+                            outputW);
+  } else if (!configSamplePath.empty()) {
+    inputFilePath = QString::fromStdString(configSamplePath);
     dataLoader.loadManifest(inputFilePath.toStdString(), this->ioConfig, inputC, inputH, inputW, outputC, outputH,
                             outputW);
   } else {
@@ -138,11 +145,44 @@ int ANNRunner::train()
   ulong totalOriginalSamples = dataLoader.numSamples();
 
   const auto& validationConfig = this->augConfig.validationConfig;
+  const std::string externalValidationPath =
+    NN_CLI::RunnerUtils::resolveExternalValidationPath(this->parser, this->augConfig);
+  const bool externalValidation = !externalValidationPath.empty();
+  const bool internalValidation = validationConfig.enabled && !externalValidation;
+  const bool validationEnabled = internalValidation || externalValidation;
+
   DataSplit split;
   float validationRatio = 0.0f;
   bool validationAuto = false;
+  DataLoader<ANN::Sample<float>> validationDataLoader;
+  std::vector<ulong> externalValidationIndices;
 
-  if (validationConfig.enabled) {
+  if (externalValidation) {
+    try {
+      validationDataLoader.loadManifest(externalValidationPath, this->ioConfig, inputC, inputH, inputW, outputC,
+                                        outputH, outputW);
+    } catch (const std::exception& e) {
+      std::cerr << "Error: Failed to load external validation samples '" << externalValidationPath << "': " << e.what()
+                << "\n";
+      return 1;
+    }
+
+    if (validationDataLoader.numSamples() == 0) {
+      std::cerr << "Error: External validation manifest is empty: " << externalValidationPath << "\n";
+      return 1;
+    }
+
+    externalValidationIndices.resize(validationDataLoader.numSamples());
+    std::iota(externalValidationIndices.begin(), externalValidationIndices.end(), 0UL);
+
+    this->validationState.enabled = true;
+    this->validationState.checkInterval = validationConfig.checkInterval;
+    this->validationState.numValSamples = validationDataLoader.numSamples();
+
+    // External validation: train on the full training manifest (augmentation rules apply to training only).
+    dataLoader.planAugmentation(this->augConfig.augmentationFactor, this->augConfig.balanceAugmentation,
+                                this->augConfig.fullAugmentation);
+  } else if (validationConfig.enabled) {
     validationRatio =
       validationConfig.autoSize ? DataSplitter::computeAutoValSize(dataLoader.numSamples()) : validationConfig.size;
     validationAuto = validationConfig.autoSize;
@@ -165,7 +205,7 @@ int ANNRunner::train()
     auto allOutputs = dataLoader.getAllOutputs();
     std::vector<std::vector<float>> trainingOutputs;
 
-    if (validationConfig.enabled) {
+    if (internalValidation) {
       trainingOutputs.reserve(split.trainIndices.size());
 
       for (ulong idx : split.trainIndices)
@@ -180,9 +220,11 @@ int ANNRunner::train()
     this->core = ANN::Core<float>::makeCore(this->coreConfig);
   }
 
-  ulong numValidationSamples = validationConfig.enabled ? split.validationIndices.size() : 0;
-  ulong numOriginalTrainSamples = totalOriginalSamples - numValidationSamples;
-  ulong numTrainSamples = validationConfig.enabled ? split.trainIndices.size() : dataLoader.numSamples();
+  ulong numValidationSamples = externalValidation ? validationDataLoader.numSamples()
+                                                  : (validationConfig.enabled ? split.validationIndices.size() : 0);
+  ulong numOriginalTrainSamples =
+    internalValidation ? totalOriginalSamples - split.validationIndices.size() : totalOriginalSamples;
+  ulong numTrainSamples = internalValidation ? split.trainIndices.size() : dataLoader.numSamples();
 
   this->_numOriginalTrainSamples = numOriginalTrainSamples;
   this->_numTrainSamples = numTrainSamples;
@@ -194,7 +236,7 @@ int ANNRunner::train()
 
   std::shared_ptr<Common::TrainMonitor<float>> trainMonitor;
 
-  if (validationConfig.enabled && this->coreConfig.trainConfig.monitoringConfig.enabled) {
+  if (validationEnabled && this->coreConfig.trainConfig.monitoringConfig.enabled) {
     trainMonitor = std::make_shared<Common::TrainMonitor<float>>(this->coreConfig.trainConfig.monitoringConfig);
     this->coreConfig.trainConfig.monitoringConfig.enabled = false;
     this->core = ANN::Core<float>::makeCore(this->coreConfig);
@@ -202,16 +244,21 @@ int ANNRunner::train()
 
   std::shared_ptr<ANN::Core<float>> validationCore;
 
-  if (validationConfig.enabled) {
+  if (validationEnabled) {
     ANN::CoreConfig<float> validationCoreConfig = this->coreConfig;
     validationCoreConfig.modeType = Common::ModeType::TEST;
 
-    auto allOutputs = dataLoader.getAllOutputs();
     std::vector<std::vector<float>> validationOutputs;
-    validationOutputs.reserve(split.validationIndices.size());
 
-    for (ulong idx : split.validationIndices)
-      validationOutputs.push_back(allOutputs[idx]);
+    if (externalValidation) {
+      validationOutputs = validationDataLoader.getAllOutputs();
+    } else {
+      auto allOutputs = dataLoader.getAllOutputs();
+      validationOutputs.reserve(split.validationIndices.size());
+
+      for (ulong idx : split.validationIndices)
+        validationOutputs.push_back(allOutputs[idx]);
+    }
 
     std::vector<float> validationWeights = NN_CLI::Utils<float>::computeClassWeightsFromOutputs(validationOutputs);
     validationCoreConfig.costFunctionConfig.weights = validationWeights;
@@ -219,9 +266,18 @@ int ANNRunner::train()
     validationCore = ANN::Core<float>::makeCore(validationCoreConfig);
   }
 
-  this->setupTrainCallback(inputFilePath, validationCore, trainMonitor,
-                           validationConfig.enabled ? &dataLoader : nullptr,
-                           validationConfig.enabled ? &split.validationIndices : nullptr);
+  const DataLoader<ANN::Sample<float>>* validationDataLoaderPtr = nullptr;
+  const std::vector<ulong>* validationIndicesPtr = nullptr;
+
+  if (externalValidation) {
+    validationDataLoaderPtr = &validationDataLoader;
+    validationIndicesPtr = &externalValidationIndices;
+  } else if (validationConfig.enabled) {
+    validationDataLoaderPtr = &dataLoader;
+    validationIndicesPtr = &split.validationIndices;
+  }
+
+  this->setupTrainCallback(inputFilePath, validationCore, trainMonitor, validationDataLoaderPtr, validationIndicesPtr);
 
   // Prepend loaded epoch history into the core before training starts, so
   // checkpoints during training serialize the full history, not just new epochs.
@@ -240,7 +296,7 @@ int ANNRunner::train()
 
     Qt::DirectConnection);
 
-  if (validationConfig.enabled) {
+  if (internalValidation) {
     auto trainProvider = dataLoader.makeSampleProvider(
       this->augConfig.transforms, this->augConfig.augmentationProbability, SampleLoadType::Train, split.trainIndices);
     this->core->train(split.trainIndices.size(), trainProvider);
@@ -267,8 +323,18 @@ int ANNRunner::test()
   int inputH = this->ioConfig.hasInputShape() ? static_cast<int>(this->ioConfig.inputH) : 0;
   int inputW = this->ioConfig.hasInputShape() ? static_cast<int>(this->ioConfig.inputW) : 0;
 
+  const std::string configSamplePath =
+    NN_CLI::RunnerUtils::resolveConfigSampleFallback(this->parser, this->coreConfig.testConfig.samples);
+
   if (this->parser.isSet("samples")) {
     inputFilePath = this->parser.value("samples");
+    int outputC = this->ioConfig.hasOutputShape() ? static_cast<int>(this->ioConfig.outputC) : 0;
+    int outputH = this->ioConfig.hasOutputShape() ? static_cast<int>(this->ioConfig.outputH) : 0;
+    int outputW = this->ioConfig.hasOutputShape() ? static_cast<int>(this->ioConfig.outputW) : 0;
+    dataLoader.loadManifest(inputFilePath.toStdString(), this->ioConfig, inputC, inputH, inputW, outputC, outputH,
+                            outputW);
+  } else if (!configSamplePath.empty()) {
+    inputFilePath = QString::fromStdString(configSamplePath);
     int outputC = this->ioConfig.hasOutputShape() ? static_cast<int>(this->ioConfig.outputC) : 0;
     int outputH = this->ioConfig.hasOutputShape() ? static_cast<int>(this->ioConfig.outputH) : 0;
     int outputW = this->ioConfig.hasOutputShape() ? static_cast<int>(this->ioConfig.outputW) : 0;

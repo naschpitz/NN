@@ -138,8 +138,16 @@ int CNNRunner::train()
   int inputH = static_cast<int>(inputShape.h);
   int inputW = static_cast<int>(inputShape.w);
 
+  const std::string configSamplePath =
+    NN_CLI::RunnerUtils::resolveConfigSampleFallback(this->parser, this->coreConfig.trainConfig.samples);
+
   if (this->parser.isSet("samples")) {
     inputFilePath = this->parser.value("samples");
+    dataLoader.loadManifest(inputFilePath.toStdString(), this->ioConfig, inputC, inputH, inputW,
+                            static_cast<int>(this->ioConfig.outputC), static_cast<int>(this->ioConfig.outputH),
+                            static_cast<int>(this->ioConfig.outputW));
+  } else if (!configSamplePath.empty()) {
+    inputFilePath = QString::fromStdString(configSamplePath);
     dataLoader.loadManifest(inputFilePath.toStdString(), this->ioConfig, inputC, inputH, inputW,
                             static_cast<int>(this->ioConfig.outputC), static_cast<int>(this->ioConfig.outputH),
                             static_cast<int>(this->ioConfig.outputW));
@@ -155,11 +163,45 @@ int CNNRunner::train()
   ulong totalOriginalSamples = dataLoader.numSamples();
 
   const auto& validationConfig = this->augConfig.validationConfig;
+  const std::string externalValidationPath =
+    NN_CLI::RunnerUtils::resolveExternalValidationPath(this->parser, this->augConfig);
+  const bool externalValidation = !externalValidationPath.empty();
+  const bool internalValidation = validationConfig.enabled && !externalValidation;
+  const bool validationEnabled = internalValidation || externalValidation;
+
   DataSplit split;
   float validationRatio = 0.0f;
   bool validationAuto = false;
+  DataLoader<CNN::Sample<float>> validationDataLoader;
+  std::vector<ulong> externalValidationIndices;
 
-  if (validationConfig.enabled) {
+  if (externalValidation) {
+    try {
+      validationDataLoader.loadManifest(
+        externalValidationPath, this->ioConfig, inputC, inputH, inputW, static_cast<int>(this->ioConfig.outputC),
+        static_cast<int>(this->ioConfig.outputH), static_cast<int>(this->ioConfig.outputW));
+    } catch (const std::exception& e) {
+      std::cerr << "Error: Failed to load external validation samples '" << externalValidationPath << "': " << e.what()
+                << "\n";
+      return 1;
+    }
+
+    if (validationDataLoader.numSamples() == 0) {
+      std::cerr << "Error: External validation manifest is empty: " << externalValidationPath << "\n";
+      return 1;
+    }
+
+    externalValidationIndices.resize(validationDataLoader.numSamples());
+    std::iota(externalValidationIndices.begin(), externalValidationIndices.end(), 0UL);
+
+    this->validationState.enabled = true;
+    this->validationState.checkInterval = validationConfig.checkInterval;
+    this->validationState.numValSamples = validationDataLoader.numSamples();
+
+    // External validation: train on the full training manifest (augmentation rules apply to training only).
+    dataLoader.planAugmentation(this->augConfig.augmentationFactor, this->augConfig.balanceAugmentation,
+                                this->augConfig.fullAugmentation);
+  } else if (validationConfig.enabled) {
     validationRatio =
       validationConfig.autoSize ? DataSplitter::computeAutoValSize(dataLoader.numSamples()) : validationConfig.size;
     validationAuto = validationConfig.autoSize;
@@ -182,7 +224,7 @@ int CNNRunner::train()
     auto allOutputs = dataLoader.getAllOutputs();
     std::vector<std::vector<float>> trainingOutputs;
 
-    if (validationConfig.enabled) {
+    if (internalValidation) {
       trainingOutputs.reserve(split.trainIndices.size());
 
       for (ulong idx : split.trainIndices)
@@ -200,9 +242,11 @@ int CNNRunner::train()
     this->core = CNN::Core<float>::makeCore(this->coreConfig);
   }
 
-  ulong numValidationSamples = validationConfig.enabled ? split.validationIndices.size() : 0;
-  ulong numOriginalTrainSamples = totalOriginalSamples - numValidationSamples;
-  ulong numTrainSamples = validationConfig.enabled ? split.trainIndices.size() : dataLoader.numSamples();
+  ulong numValidationSamples = externalValidation ? validationDataLoader.numSamples()
+                                                  : (validationConfig.enabled ? split.validationIndices.size() : 0);
+  ulong numOriginalTrainSamples =
+    internalValidation ? totalOriginalSamples - split.validationIndices.size() : totalOriginalSamples;
+  ulong numTrainSamples = internalValidation ? split.trainIndices.size() : dataLoader.numSamples();
 
   this->_numOriginalTrainSamples = numOriginalTrainSamples;
   this->_numTrainSamples = numTrainSamples;
@@ -215,7 +259,7 @@ int CNNRunner::train()
   // When validation is enabled, NN-CLI handles monitoring with validation loss.
   std::shared_ptr<Common::TrainMonitor<float>> trainMonitor;
 
-  if (validationConfig.enabled && this->coreConfig.trainConfig.monitoringConfig.enabled) {
+  if (validationEnabled && this->coreConfig.trainConfig.monitoringConfig.enabled) {
     trainMonitor = std::make_shared<Common::TrainMonitor<float>>(this->coreConfig.trainConfig.monitoringConfig);
     this->coreConfig.trainConfig.monitoringConfig.enabled = false;
     this->core = CNN::Core<float>::makeCore(this->coreConfig);
@@ -223,16 +267,21 @@ int CNNRunner::train()
 
   std::shared_ptr<CNN::Core<float>> validationCore;
 
-  if (validationConfig.enabled) {
+  if (validationEnabled) {
     CNN::CoreConfig<float> validationCoreConfig = this->coreConfig;
     validationCoreConfig.modeType = Common::ModeType::TEST;
 
-    auto allOutputs = dataLoader.getAllOutputs();
     std::vector<std::vector<float>> validationOutputs;
-    validationOutputs.reserve(split.validationIndices.size());
 
-    for (ulong idx : split.validationIndices)
-      validationOutputs.push_back(allOutputs[idx]);
+    if (externalValidation) {
+      validationOutputs = validationDataLoader.getAllOutputs();
+    } else {
+      auto allOutputs = dataLoader.getAllOutputs();
+      validationOutputs.reserve(split.validationIndices.size());
+
+      for (ulong idx : split.validationIndices)
+        validationOutputs.push_back(allOutputs[idx]);
+    }
 
     std::vector<float> validationWeights = NN_CLI::Utils<float>::computeClassWeightsFromOutputs(validationOutputs);
     validationCoreConfig.costFunctionConfig.weights = validationWeights;
@@ -260,9 +309,18 @@ int CNNRunner::train()
     }
   }
 
-  this->setupTrainCallback(inputFilePath, validationCore, trainMonitor,
-                           validationConfig.enabled ? &dataLoader : nullptr,
-                           validationConfig.enabled ? &split.validationIndices : nullptr);
+  const DataLoader<CNN::Sample<float>>* validationDataLoaderPtr = nullptr;
+  const std::vector<ulong>* validationIndicesPtr = nullptr;
+
+  if (externalValidation) {
+    validationDataLoaderPtr = &validationDataLoader;
+    validationIndicesPtr = &externalValidationIndices;
+  } else if (validationConfig.enabled) {
+    validationDataLoaderPtr = &dataLoader;
+    validationIndicesPtr = &split.validationIndices;
+  }
+
+  this->setupTrainCallback(inputFilePath, validationCore, trainMonitor, validationDataLoaderPtr, validationIndicesPtr);
 
   if (gpuAugPool) {
     QObject::connect(
@@ -292,7 +350,7 @@ int CNNRunner::train()
 
     Qt::DirectConnection);
 
-  if (validationConfig.enabled) {
+  if (internalValidation) {
     auto trainProvider = dataLoader.makeSampleProvider(
       this->augConfig.transforms, this->augConfig.augmentationProbability, SampleLoadType::Train, split.trainIndices);
     this->core->train(split.trainIndices.size(), trainProvider);
@@ -319,8 +377,16 @@ int CNNRunner::test()
   int inputH = static_cast<int>(inputShape.h);
   int inputW = static_cast<int>(inputShape.w);
 
+  const std::string configSamplePath =
+    NN_CLI::RunnerUtils::resolveConfigSampleFallback(this->parser, this->coreConfig.testConfig.samples);
+
   if (this->parser.isSet("samples")) {
     inputFilePath = this->parser.value("samples");
+    dataLoader.loadManifest(inputFilePath.toStdString(), this->ioConfig, inputC, inputH, inputW,
+                            static_cast<int>(this->ioConfig.outputC), static_cast<int>(this->ioConfig.outputH),
+                            static_cast<int>(this->ioConfig.outputW));
+  } else if (!configSamplePath.empty()) {
+    inputFilePath = QString::fromStdString(configSamplePath);
     dataLoader.loadManifest(inputFilePath.toStdString(), this->ioConfig, inputC, inputH, inputW,
                             static_cast<int>(this->ioConfig.outputC), static_cast<int>(this->ioConfig.outputH),
                             static_cast<int>(this->ioConfig.outputW));

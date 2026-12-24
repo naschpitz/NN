@@ -2,6 +2,7 @@
 #define NN_CLI_RUNNERUTILS_HPP
 
 #include "Common/Common_TestResult.hpp"
+#include "NN-CLI_AugmentationConfig.hpp"
 #include "NN-CLI_DataType.hpp"
 #include "NN-CLI_ImageLoader.hpp"
 #include "NN-CLI_IOConfig.hpp"
@@ -43,6 +44,14 @@ namespace NN_CLI
 
       //-- resolveTestOutputPath --//
       static QString resolveTestOutputPath(const QCommandLineParser& parser, const QString& samplesPath);
+
+      //-- resolveExternalValidationPath --//
+      static std::string resolveExternalValidationPath(const QCommandLineParser& parser,
+                                                       const AugmentationConfig& augConfig);
+
+      //-- resolveConfigSampleFallback --//
+      static std::string resolveConfigSampleFallback(const QCommandLineParser& parser,
+                                                     const std::string& configSamples);
 
       //-- resolveOutputDir --//
       static QString resolveOutputDir(const QCommandLineParser& parser, const QString& fallbackDir);
@@ -125,6 +134,31 @@ namespace NN_CLI
     QFileInfo samplesInfo(samplesPath);
     QString outputDir = resolveOutputDir(parser, samplesInfo.absoluteDir().filePath("output"));
     return QDir(outputDir).filePath("test_" + samplesInfo.completeBaseName() + ".json");
+  }
+
+  //===================================================================================================================//
+
+  // CLI --val-samples wins over the config's train.validation.samples.
+  inline std::string RunnerUtils::resolveExternalValidationPath(const QCommandLineParser& parser,
+                                                                const AugmentationConfig& augConfig)
+  {
+    if (parser.isSet("val-samples"))
+      return parser.value("val-samples").toStdString();
+
+    return augConfig.validationConfig.samples;
+  }
+
+  //===================================================================================================================//
+
+  // Config sample paths are a fallback only: --samples or IDX options always win (and the
+  // normal --samples/--idx-data conflict handling owns those cases).
+  inline std::string RunnerUtils::resolveConfigSampleFallback(const QCommandLineParser& parser,
+                                                              const std::string& configSamples)
+  {
+    if (parser.isSet("samples") || parser.isSet("idx-data") || parser.isSet("idx-labels"))
+      return {};
+
+    return configSamples;
   }
 
   //===================================================================================================================//
@@ -298,7 +332,9 @@ namespace NN_CLI
 
       samples = loadIdxSamples(idxDataPath.toStdString(), idxLabelsPath.toStdString(), displayProgressReports);
     } else {
-      std::cerr << "Error: " << modeName << " requires either --samples (JSON) or --idx-data and --idx-labels (IDX).\n";
+      const std::string configField = (modeName == "train") ? "train.samples" : "test.samples";
+      std::cerr << "Error: " << modeName << " requires either --samples (JSON) or --idx-data and --idx-labels (IDX), "
+                << "or " << configField << " in the config.\n";
       return {samples, false};
     }
 

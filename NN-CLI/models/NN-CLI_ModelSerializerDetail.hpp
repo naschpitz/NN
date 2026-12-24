@@ -130,6 +130,9 @@ namespace NN_CLI
   void serializeTestConfig(nlohmann::ordered_json& testJson, const TestConfigT& testConfig)
   {
     testJson["fetchSize"] = testConfig.fetchSize;
+
+    if (!testConfig.samples.empty())
+      testJson["samples"] = testConfig.samples;
   }
 
   template <typename MetadataT>

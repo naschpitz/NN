@@ -1,13 +1,37 @@
 #include "NN-CLI_Loader.hpp"
 
 #include <QFile>
+#include <QFileInfo>
 #include <json.hpp>
 
 #include <cstdint>
+#include <filesystem>
 #include <stdexcept>
 
 namespace NN_CLI
 {
+
+  //===================================================================================================================//
+  //-- Helper: resolve a config sample manifest path against a base directory --//
+  //===================================================================================================================//
+
+  // Relative paths resolve against the config/package directory; absolute paths (and
+  // empty base directories) are returned unchanged.
+  static std::string resolveSamplePath(const std::string& path, const std::string& baseDir)
+  {
+    if (path.empty() || baseDir.empty()) {
+      return path;
+    }
+
+    std::filesystem::path samplePath(path);
+
+    if (samplePath.is_absolute()) {
+      return path;
+    }
+
+    std::filesystem::path resolved = std::filesystem::path(baseDir) / samplePath;
+    return resolved.lexically_normal().string();
+  }
 
   //===================================================================================================================//
 
@@ -128,10 +152,12 @@ namespace NN_CLI
 
   AugmentationConfig Loader::loadAugmentationConfig(const std::string& configFilePath)
   {
-    return loadAugmentationConfig(parseConfigFile(configFilePath));
+    nlohmann::json json = parseConfigFile(configFilePath);
+    std::string baseDir = QFileInfo(QString::fromStdString(configFilePath)).absolutePath().toStdString();
+    return loadAugmentationConfig(json, baseDir);
   }
 
-  AugmentationConfig Loader::loadAugmentationConfig(const nlohmann::json& json)
+  AugmentationConfig Loader::loadAugmentationConfig(const nlohmann::json& json, const std::string& baseDir)
   {
     AugmentationConfig config;
 
@@ -199,6 +225,9 @@ namespace NN_CLI
         const auto& vd = tc.at("validation");
         auto& vc = config.validationConfig;
 
+        if (vd.contains("samples"))
+          vc.samples = resolveSamplePath(vd.at("samples").get<std::string>(), baseDir);
+
         if (vd.contains("enabled"))
           vc.enabled = vd.at("enabled").get<bool>();
 
@@ -218,7 +247,7 @@ namespace NN_CLI
 
   //===================================================================================================================//
 
-  Common::TrainConfig<float> Loader::loadTrainConfig(const nlohmann::json& json)
+  Common::TrainConfig<float> Loader::loadTrainConfig(const nlohmann::json& json, const std::string& baseDir)
   {
     Common::TrainConfig<float> tc;
 
@@ -227,6 +256,9 @@ namespace NN_CLI
 
       tc.numEpochs = train.at("numEpochs").get<ulong>();
       tc.learningRate = train.at("learningRate").get<float>();
+
+      if (train.contains("samples"))
+        tc.samples = resolveSamplePath(train.at("samples").get<std::string>(), baseDir);
 
       if (train.contains("batchSize"))
         tc.batchSize = train.at("batchSize").get<ulong>();
@@ -316,12 +348,15 @@ namespace NN_CLI
 
   //===================================================================================================================//
 
-  Common::TestConfig Loader::loadTestConfig(const nlohmann::json& json)
+  Common::TestConfig Loader::loadTestConfig(const nlohmann::json& json, const std::string& baseDir)
   {
     Common::TestConfig config;
 
     if (json.contains("test")) {
       const auto& test = json.at("test");
+
+      if (test.contains("samples"))
+        config.samples = resolveSamplePath(test.at("samples").get<std::string>(), baseDir);
 
       if (test.contains("fetchSize"))
         config.fetchSize = test.at("fetchSize").get<ulong>();

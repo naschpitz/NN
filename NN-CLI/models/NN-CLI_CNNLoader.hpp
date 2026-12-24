@@ -33,12 +33,14 @@ namespace NN_CLI
       // Load CNN model from pre-parsed JSON.
       static CNN::CoreConfig<float> loadModel(const nlohmann::json& json,
                                               std::optional<std::string> modeOverride = std::nullopt,
-                                              std::optional<std::string> deviceOverride = std::nullopt);
+                                              std::optional<std::string> deviceOverride = std::nullopt,
+                                              const std::string& baseDir = "");
 
       // Load CNN model from .nnmodel package (JSON + binary parameters).
       static CNN::CoreConfig<float> loadModelPackage(const nlohmann::json& json, const std::vector<char>& binParams,
                                                      std::optional<std::string> modeOverride = std::nullopt,
-                                                     std::optional<std::string> deviceOverride = std::nullopt);
+                                                     std::optional<std::string> deviceOverride = std::nullopt,
+                                                     const std::string& baseDir = "");
 
       // Load CNN samples from JSON (supports image paths when ioConfig.inputType/outputType is IMAGE)
       static CNN::Samples<float> loadSamples(const std::string& samplesFilePath, const CNN::Shape3D& inputShape,

@@ -19,13 +19,15 @@ namespace NN_CLI
                                               std::optional<std::string> modeOverride,
                                               std::optional<std::string> deviceOverride)
   {
-    return loadModel(Loader::parseConfigFile(configFilePath), modeOverride, deviceOverride);
+    nlohmann::json json = Loader::parseConfigFile(configFilePath);
+    std::string baseDir = QFileInfo(QString::fromStdString(configFilePath)).absolutePath().toStdString();
+    return loadModel(json, modeOverride, deviceOverride, baseDir);
   }
 
   //===================================================================================================================//
 
   CNN::CoreConfig<float> CNNLoader::loadModel(const nlohmann::json& json, std::optional<std::string> modeOverride,
-                                              std::optional<std::string> deviceOverride)
+                                              std::optional<std::string> deviceOverride, const std::string& baseDir)
   {
     CNN::CoreConfig<float> coreConfig;
 
@@ -159,9 +161,9 @@ namespace NN_CLI
     }
 
     // Training config
-    coreConfig.trainConfig = Loader::loadTrainConfig(json);
+    coreConfig.trainConfig = Loader::loadTrainConfig(json, baseDir);
 
-    coreConfig.testConfig = Loader::loadTestConfig(json);
+    coreConfig.testConfig = Loader::loadTestConfig(json, baseDir);
 
     coreConfig.calibrateConfig = Loader::loadCalibrateConfig(json);
 
@@ -178,10 +180,11 @@ namespace NN_CLI
 
   CNN::CoreConfig<float> CNNLoader::loadModelPackage(const nlohmann::json& json, const std::vector<char>& binParams,
                                                      std::optional<std::string> modeOverride,
-                                                     std::optional<std::string> deviceOverride)
+                                                     std::optional<std::string> deviceOverride,
+                                                     const std::string& baseDir)
   {
     // 1. Call the existing JSON-only version to parse architecture/config
-    auto coreConfig = loadModel(json, modeOverride, deviceOverride);
+    auto coreConfig = loadModel(json, modeOverride, deviceOverride, baseDir);
 
     // 2. If binary params provided, overwrite parameters from binary data
     if (!binParams.empty()) {

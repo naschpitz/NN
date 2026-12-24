@@ -3,10 +3,13 @@
 
 #include "NN-CLI_Types.hpp"
 
+#include <string>
+
 namespace NN_CLI
 {
 
   struct ValidationDatasetConfig {
+      std::string samples; // Validation sample manifest path (resolved against the config/package dir)
       bool enabled = true; // Enable validation split
       bool autoSize = true; // Auto-select split ratio based on dataset size
       float size = 0.15f; // Fixed validation fraction (used when autoSize is false)

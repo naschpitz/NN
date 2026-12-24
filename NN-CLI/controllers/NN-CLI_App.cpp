@@ -12,6 +12,8 @@
 #include "NN-CLI_TestController.hpp"
 #include "NN-CLI_TrainController.hpp"
 
+#include <QFileInfo>
+
 #include <filesystem>
 #include <iostream>
 #include <optional>
@@ -35,6 +37,8 @@ App::App(const QCommandLineParser& parser, LogLevel logLevel) : parser(parser), 
 
   this->configPath = configPath;
   std::string configStr = configPath.toStdString();
+  // Config/package directory: relative sample manifest paths resolve against it.
+  std::string configBaseDir = QFileInfo(configPath).absolutePath().toStdString();
 
   // Detect if input is a .nnmodel package
   bool isPackage = ModelPackage::isPackage(configStr);
@@ -113,7 +117,7 @@ App::App(const QCommandLineParser& parser, LogLevel logLevel) : parser(parser), 
   this->ioConfig.saveModelInterval = Loader::loadSaveModelInterval(json);
 
   // Load data augmentation config
-  this->augConfig = Loader::loadAugmentationConfig(json);
+  this->augConfig = Loader::loadAugmentationConfig(json, configBaseDir);
 
   if (this->logLevel >= LogLevel::INFO && this->ioConfig.saveModelInterval > 0) {
     std::cout << "Save model interval: every " << this->ioConfig.saveModelInterval << " epoch(s)\n";
@@ -132,9 +136,10 @@ App::App(const QCommandLineParser& parser, LogLevel logLevel) : parser(parser), 
       annDeviceOverride = Common::Device::nameToType(deviceOverride.value());
 
     if (isPackage) {
-      this->annCoreConfig = ANNLoader::loadModelPackage(json, packageBinData, annModeOverride, annDeviceOverride);
+      this->annCoreConfig =
+        ANNLoader::loadModelPackage(json, packageBinData, annModeOverride, annDeviceOverride, configBaseDir);
     } else {
-      this->annCoreConfig = ANNLoader::loadModel(json, annModeOverride, annDeviceOverride);
+      this->annCoreConfig = ANNLoader::loadModel(json, annModeOverride, annDeviceOverride, configBaseDir);
     }
 
     // Validate parameters for predict/test in non-package mode (plain JSON).
@@ -158,9 +163,10 @@ App::App(const QCommandLineParser& parser, LogLevel logLevel) : parser(parser), 
     this->annCore = ANN::Core<float>::makeCore(this->annCoreConfig);
   } else {
     if (isPackage) {
-      this->cnnCoreConfig = CNNLoader::loadModelPackage(json, packageBinData, modeOverride, deviceOverride);
+      this->cnnCoreConfig =
+        CNNLoader::loadModelPackage(json, packageBinData, modeOverride, deviceOverride, configBaseDir);
     } else {
-      this->cnnCoreConfig = CNNLoader::loadModel(json, modeOverride, deviceOverride);
+      this->cnnCoreConfig = CNNLoader::loadModel(json, modeOverride, deviceOverride, configBaseDir);
     }
 
     // Validate parameters for predict/test in non-package mode (plain JSON).
@@ -184,6 +190,11 @@ App::App(const QCommandLineParser& parser, LogLevel logLevel) : parser(parser), 
     }
 
     this->cnnCore = CNN::Core<float>::makeCore(this->cnnCoreConfig);
+  }
+
+  // --val-samples is only meaningful in train mode, including when mode comes from the config.
+  if (this->parser.isSet("val-samples") && this->mode != Common::ModeType::TRAIN) {
+    throw std::runtime_error("--val-samples can only be used in train mode.");
   }
 }
 

@@ -36,6 +36,11 @@ void runGPUAugmentTests()
 {
   std::cout << "\n--- GPU Augmentation Tests ---" << std::endl;
 
+  if (!checkGPUAvailable()) {
+    std::cout << "  (skipped — no GPU)" << std::endl;
+    return;
+  }
+
   OpenCLWrapper::Core::initialize(false);
 
   if (OpenCLWrapper::Core::getNumDevices() == 0) {

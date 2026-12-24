@@ -7,6 +7,7 @@
 #include "Common_ValidationConfig.hpp"
 
 #include <cstdint>
+#include <string>
 #include <sys/types.h>
 
 //===================================================================================================================//
@@ -17,6 +18,7 @@ namespace Common
   struct TrainConfig {
       ulong numEpochs = 0;
       ulong startingEpoch = 0; // Epoch index to start training from (0 = fresh start; >0 = resume)
+      std::string samples; // Training sample manifest path (resolved against the config/package dir)
       float learningRate = 0.01f;
       ulong batchSize = 64; // Mini-batch size (default = 64)
       // Samples to fetch/materialize per SampleProvider call (host RAM window).

@@ -26,7 +26,10 @@ void printUsage()
   std::cout << "  --device, -d <device>    Device: 'cpu' or 'gpu' (overrides config file)\n";
   std::cout << "  --input, -i <file>       Path to JSON file with batch inputs (predict mode, required)\n";
   std::cout << "  --input-type <type>      Input data type: 'vector' or 'image' (overrides config file)\n";
-  std::cout << "  --samples, -s <file>     Path to JSON file with samples (train/test modes)\n";
+  std::cout << "  --samples, -s <file>     Path to JSON file with samples (train/test modes; overrides config)\n";
+  std::cout << "                           Config fallbacks: train.samples (train), test.samples (test)\n";
+  std::cout << "  --val-samples <file>     External validation manifest (train mode): disables the internal split,\n";
+  std::cout << "                           overrides train.validation.samples and train.validation.enabled\n";
   std::cout << "  --idx-data <file>        Path to IDX3 data file (alternative to --samples)\n";
   std::cout << "  --idx-labels <file>      Path to IDX1 labels file (requires --idx-data)\n";
   std::cout << "  --output, -o <dir>       Output directory (default: <input>/output). predict_*.json, test_*.json, "
@@ -107,8 +110,18 @@ int main(int argc, char* argv[])
 
   // Samples file for training/testing (JSON format)
   QCommandLineOption samplesOption(QStringList() << "s" << "samples",
-                                   "Path to JSON file with samples (for train/test modes).", "file");
+                                   "Path to JSON file with samples (train/test modes; overrides config "
+                                   "train.samples/test.samples).",
+                                   "file");
   parser.addOption(samplesOption);
+
+  // External validation samples for training (JSON format)
+  QCommandLineOption valSamplesOption(
+    "val-samples",
+    "Path to JSON file with external validation samples (train mode; disables internal split, overrides "
+    "train.validation.enabled).",
+    "file");
+  parser.addOption(valSamplesOption);
 
   // IDX data file for training (IDX3 format)
   QCommandLineOption idxDataOption(QStringList() << "idx-data", "Path to IDX3 data file (alternative to --samples).",
@@ -203,6 +216,12 @@ int main(int argc, char* argv[])
         return 1;
       }
     }
+  }
+
+  // --val-samples is only meaningful in train mode
+  if (parser.isSet(valSamplesOption) && parser.isSet(modeOption) && parser.value(modeOption).toLower() != "train") {
+    std::cerr << "Error: --val-samples can only be used in train mode.\n";
+    return 1;
   }
 
   // Validate device if provided
