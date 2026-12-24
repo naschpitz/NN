@@ -15,15 +15,22 @@ make
 ## Usage
 
 ```bash
-# Training
-NN-CLI --model <config_file> --mode train [options]
+# Training (mode, device, inputType and train.samples can come from the config)
+NN-CLI --model <config_file> [--log-level info]
+
+# Training with an external validation manifest override
+NN-CLI --model <config_file> --val-samples <val_manifest.json>
 
 # Running predict
 NN-CLI --model-package <model_file.nnmodel> --mode predict --input <input_file> [options]
 
-# Testing/evaluation
-NN-CLI --model-package <model_file.nnmodel> --mode test --samples <samples_file> [options]
+# Testing/evaluation (test.samples can come from the package config; --mode test is still required)
+NN-CLI --model-package <model_file.nnmodel> --mode test [options]
 ```
+
+`--mode`, `--device`, `--input-type` and `--output-type` are optional overrides when the config supplies
+the corresponding value. For test mode the package config was trained with `mode: "train"`, so
+`--mode test` is still required.
 
 ### Options
 
@@ -35,10 +42,11 @@ NN-CLI --model-package <model_file.nnmodel> --mode test --samples <samples_file>
 | `--device` | `-d` | Device: `cpu` or `gpu` (overrides config file) |
 | `--input` | `-i` | Path to JSON file with input values (predict mode) |
 | `--input-type` | | Input data type: `vector` or `image` (overrides config file) |
-| `--samples` | `-s` | Path to JSON file with samples (for train/test modes) |
+| `--samples` | `-s` | Path to JSON file with samples (train/test modes; overrides config `train.samples` / `test.samples`) |
+| `--val-samples` | | Path to external validation manifest JSON (train mode only). Overrides `train.validation.samples` and enables external validation |
 | `--idx-data` | | Path to IDX3 data file (alternative to `--samples`) |
 | `--idx-labels` | | Path to IDX1 labels file (requires `--idx-data`) |
-| `--output` | `-o` | Output directory for artifacts (default: `<input>/output`). Holds `trained_*.nnmodel`, `predict_*.json`, `test_*.json`, `threshold.json` |
+| `--output` | `-o` | Output directory for artifacts (default: `<input or chosen samples manifest>/output`). Holds `trained_*.nnmodel`, `predict_*.json`, `test_*.json`, `threshold.json` |
 | `--output-type` | | Output data type: `vector` or `image` (overrides config file) |
 | `--log-level` | `-l` | Log level: `quiet`, `error`, `warning`, `info`, `debug` (default: `error`) |
 | `--gpu-profile` | | Enable OpenCL GPU kernel profiling (adds ~12% overhead) |
@@ -52,10 +60,78 @@ NN-CLI --model-package <model_file.nnmodel> --mode test --samples <samples_file>
 
 ### Modes
 
-- **train**: Train a neural network using `--model` (architecture JSON) and samples, outputs a trained model file.
+- **train**: Train a neural network using `--model` (architecture JSON) and samples, outputs a trained model file. Samples come from `--samples`/`--idx-data`, or from the config's `train.samples` fallback. An external validation manifest can be supplied with `--val-samples` or `train.validation.samples`.
 - **predict**: Run predict using `--model-package` (trained `.nnmodel` model) with one or more inputs in parallel (across threads on CPU, across GPUs on GPU). Output order matches input order.
-- **test**: Evaluate a trained model (`--model-package`) on test samples and report loss, accuracy, and a confusion matrix (per-class TP/FP/FN/TN, precision/recall/F1, macro/micro/weighted averages). Results are printed to the console **and** written to `test_<samples>.json` in the `--output` directory (default: `<samples_dir>/output`).
+- **test**: Evaluate a trained model (`--model-package`) on test samples and report loss, accuracy, and a confusion matrix (per-class TP/FP/FN/TN, precision/recall/F1, macro/micro/weighted averages). Results are printed to the console **and** written to `test_<samples>.json` in the `--output` directory (default: `<chosen samples manifest dir>/output`). The config comes from the package; samples come from `--samples`/IDX or the config's `test.samples` fallback. `--mode test` is still required because the package config was trained with `mode: "train"`.
 - **calibrate**: Pick a free-energy out-of-distribution threshold. Requires `--id-images` and optionally `--ood-dir`. Options: `--id-images` (required, directory of ID images), `--ood-dir` (OOD root, auto-populated if empty), `--id-sample-count` (default 500), `--ood-sample-count` (default 1500), `--id-percentile` (default 95), `--no-fetch` (disable auto-download), `--output` (default: `<config_dir>/threshold.json`). Requires `--model-package` pointing to a trained `.nnmodel` package.
+
+## Config Sample Paths and External Validation
+
+The config can carry sample-manifest paths instead of passing them on the command line:
+
+```json
+{
+  "mode": "train",
+  "train": {
+    "samples": "manifests/train.json",
+    "validation": {
+      "enabled": false,
+      "samples": "manifests/val.json",
+      "checkInterval": 2
+    }
+  },
+  "test": {
+    "samples": "manifests/test.json"
+  }
+}
+```
+
+| Config field | Description |
+|--------------|-------------|
+| `train.samples` | Training sample manifest. Used in train mode when no `--samples`, `--idx-data`, or `--idx-labels` option is given. |
+| `train.validation.samples` | External validation manifest, nested under `train.validation`. Used in train mode when `--val-samples` is not given. |
+| `test.samples` | Test sample manifest. Serialized into the `.nnmodel` package during training and used in test mode when no `--samples`, `--idx-data`, or `--idx-labels` option is given. |
+
+### Path resolution
+
+- Relative config paths (`train.samples`, `train.validation.samples`, `test.samples`) resolve against the directory containing the config file. For a `.nnmodel` package, embedded relative paths resolve against the package directory; absolute paths are used as-is.
+- Relative CLI paths (`--samples`, `--val-samples`, `--idx-data`, `--idx-labels`) resolve against the current working directory.
+- Resolved `test.samples` is serialized into `model.json` when the package is written, so it round-trips with the `.nnmodel` package.
+
+### Precedence
+
+- `--samples` and `--idx-data`/`--idx-labels` are CLI overrides and win over config sample paths in both train and test modes. Existing `--samples` vs `--idx-data` conflict rules are unchanged.
+- `--val-samples` wins over `train.validation.samples`.
+- `--val-samples` is valid only in train mode; using it outside train mode is an error.
+
+### External validation semantics
+
+Any external validation path — from `--val-samples` or `train.validation.samples` — implies external validation:
+
+- The internal train/validation split is not performed and no training entries are removed. Training uses the full training manifest with the configured augmentation; validation samples are never augmented.
+- Validation is enabled even if `train.validation.enabled` is `false`. `autoSize` and `size` are ignored; `checkInterval` still applies.
+- Validation loss, best epoch, best model, `numValidationSamples` and TrainMonitor early stopping all use the external validation manifest.
+- When no external validation path is present, the existing internal split behavior is unchanged.
+
+### Test mode with a package
+
+In test mode the model config comes from the `.nnmodel` package's `model.json`. If training used `test.samples`, the resolved path is serialized into the package and test mode uses it when `--samples` and IDX options are absent. `--samples` remains the runtime override. Because the package config was trained with `mode: "train"`, `--mode test` is still required. Test output defaults to `<chosen manifest dir>/output/test_<manifest>.json`.
+
+### Minimal config-driven commands
+
+```bash
+# Train using mode, device, inputType and train.samples from the config
+NN-CLI --model config.json --log-level info
+
+# Train with an external validation override (CLI wins over train.validation.samples)
+NN-CLI --model config.json --val-samples val_manifest.json --log-level info
+
+# Test using test.samples embedded in the package (--mode test is still required)
+NN-CLI --model-package trained_model.nnmodel --mode test --log-level info
+
+# Test with a runtime sample override (--samples wins over test.samples)
+NN-CLI --model-package trained_model.nnmodel --mode test --samples test_manifest.json --log-level info
+```
 
 ## ANN Configuration
 
@@ -162,6 +238,7 @@ If omitted, the default `squaredDifference` loss is used (equivalent to standard
 
 #### ANN Training Configuration
 
+- `samples`: Path to training sample manifest JSON (optional). Fallback when no `--samples`/IDX CLI option is given; see [Config Sample Paths and External Validation](#config-sample-paths-and-external-validation)
 - `numEpochs`: Number of training epochs
 - `batchSize`: Mini-batch size (default: 64)
 - `learningRate`: Learning rate for gradient descent
@@ -202,7 +279,7 @@ If omitted, the default `squaredDifference` loss is used (equivalent to standard
   | `elasticDeformation.alpha` | `float` | `0.0` | Deformation intensity | `0` |
   | `elasticDeformation.sigma` | `float` | `5.0` | Deformation smoothness | — |
 
-- `validation`: Object controlling train/validation split for overfitting detection. A held-out portion of training samples is evaluated after each epoch (or every N epochs) and the validation loss is reported alongside training loss. The split is stratified (preserves class distribution) and deterministic.
+- `validation`: Object controlling validation for overfitting detection. By default a held-out portion of training samples is evaluated after each epoch (or every N epochs), and the validation loss is reported alongside training loss; that internal split is stratified (preserves class distribution) and deterministic. If `samples` (or `--val-samples`) is set, the external validation manifest is used instead and the internal split is disabled.
 
   | Field | Type | Default | Description |
   |---|---|---|---|
@@ -210,6 +287,7 @@ If omitted, the default `squaredDifference` loss is used (equivalent to standard
   | `autoSize` | `bool` | `true` | Auto-select split ratio based on dataset size |
   | `size` | `float` | `0.15` | Fixed validation fraction (0.0–1.0). Only used when `autoSize` is `false` |
   | `checkInterval` | `int` | `1` | Run validation every N epochs (1 = every epoch) |
+  | `samples` | `string` | — | Path to an external validation manifest. When set, external validation is enabled, the internal split is disabled, `enabled` is overridden to `true`, and `autoSize`/`size` are ignored; `checkInterval` still applies. `--val-samples` overrides this path. |
 
   Auto-size ratios: <1k samples → 20%, 1k–10k → 15%, 10k–100k → 10%, 100k–1M → 2%, >1M → 1%.
   To disable validation: `"validation": { "enabled": false }`
@@ -249,6 +327,7 @@ If omitted, the default `squaredDifference` loss is used (equivalent to standard
 
 #### ANN Test Configuration
 
+- `samples`: Path to test sample manifest JSON (optional). Used in test mode when no `--samples`/IDX CLI option is given; resolved relative to the config/package directory and serialized into the `.nnmodel` package during training. `--samples` overrides it at runtime. See [Config Sample Paths and External Validation](#config-sample-paths-and-external-validation).
 - `fetchSize`: Fetch/streaming window for test/predict (default: `64`). Samples loaded into memory per provider call during `--mode test`. Unlike train's `batchSize`, there is no optimizer update boundary here — it is purely a host-RAM window fanned out across workers
 
 ## CNN Configuration
@@ -355,6 +434,7 @@ Each layer has a `type` field:
 
 #### CNN Training Configuration
 
+- `samples`: Path to training sample manifest JSON (optional). Fallback when no `--samples`/IDX CLI option is given; see [Config Sample Paths and External Validation](#config-sample-paths-and-external-validation)
 - `numEpochs`: Number of training epochs
 - `batchSize`: Mini-batch size (default: 64)
 - `learningRate`: Learning rate for gradient descent
@@ -378,6 +458,7 @@ Each layer has a `type` field:
 
 #### CNN Test Configuration
 
+- `samples`: Path to test sample manifest JSON (optional). Used in test mode when no `--samples`/IDX CLI option is given; resolved relative to the config/package directory and serialized into the `.nnmodel` package during training. `--samples` overrides it at runtime. See [Config Sample Paths and External Validation](#config-sample-paths-and-external-validation).
 - `fetchSize`: Fetch/streaming window for test/predict (default: `64`). Samples loaded into memory per provider call during `--mode test`. Unlike train's `batchSize`, there is no optimizer update boundary here — it is purely a host-RAM window fanned out across workers
 
 ## Model Output (output from training)
@@ -513,28 +594,40 @@ The data is automatically normalized to 0-1 range and labels are one-hot encoded
 
 ## Examples
 
-### ANN: Training with JSON samples
+### Training from config sample paths
 
 ```bash
-NN-CLI --model ann_config.json --mode train --samples train_samples.json --output trained_model.json
+NN-CLI --model config.json --log-level info
+```
+
+### Training with external validation override
+
+```bash
+NN-CLI --model config.json --val-samples val_samples.json --log-level info
+```
+
+### Training with CLI --samples override
+
+```bash
+NN-CLI --model ann_config.json --samples train_samples.json
 ```
 
 ### ANN: Training with IDX files (MNIST)
 
 ```bash
-NN-CLI --model examples/MNIST/mnist_ann_config.json --mode train --idx-data train-images-idx3-ubyte --idx-labels train-labels-idx1-ubyte
+NN-CLI --model examples/MNIST/mnist_ann_config.json --idx-data train-images-idx3-ubyte --idx-labels train-labels-idx1-ubyte
 ```
 
 ### CNN: Training with IDX files (MNIST)
 
 ```bash
-NN-CLI --model examples/MNIST/mnist_cnn_config.json --mode train --idx-data train-images-idx3-ubyte --idx-labels train-labels-idx1-ubyte
+NN-CLI --model examples/MNIST/mnist_cnn_config.json --idx-data train-images-idx3-ubyte --idx-labels train-labels-idx1-ubyte
 ```
 
 ### Training on GPU
 
 ```bash
-NN-CLI --model config.json --mode train --device gpu --samples train_samples.json
+NN-CLI --model config.json --device gpu --samples train_samples.json
 ```
 
 ### Calibrating OOD threshold
@@ -549,13 +642,19 @@ NN-CLI --model-package trained_model.nnmodel --mode calibrate --device cpu --id-
 NN-CLI --model-package trained_model.nnmodel --mode predict --input test_input.json
 ```
 
-### Testing a model
+### Testing with config test.samples (package)
+
+```bash
+NN-CLI --model-package trained_model.nnmodel --mode test
+```
+
+### Testing with CLI --samples override
 
 ```bash
 NN-CLI --model-package trained_model.nnmodel --mode test --samples test_data.json
 ```
 
-Metrics (loss, accuracy, confusion matrix) are printed and saved to `test_test_data.json` under `<samples_dir>/output` (override the directory with `--output`).
+Metrics (loss, accuracy, confusion matrix) are printed and saved to `test_<manifest>.json` under the chosen manifest's directory/output (override the directory with `--output`).
 
 ### Testing with IDX files
 
@@ -566,7 +665,7 @@ NN-CLI --model-package trained_model.nnmodel --mode test --idx-data t10k-images-
 ### Training with image files
 
 ```bash
-NN-CLI --model config.json --mode train --input-type image --samples image_samples.json
+NN-CLI --model config.json --input-type image --samples image_samples.json
 ```
 
 ### Predicting with image input and output
@@ -586,4 +685,3 @@ Image loading uses the [stb](https://github.com/nothings/stb) header-only librar
 ## License
 
 See [LICENSE.md](LICENSE.md) for details.
-
