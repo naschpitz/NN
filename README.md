@@ -58,27 +58,40 @@ See [NN-Server/README.md](NN-Server/README.md#install) for details.
 
 ## Build
 
-Each component builds into **its own `build/` directory** (there is no single
-root build dir by default). A component is built standalone — it pulls its
-dependencies via `add_subdirectory` (`CNN`→`ANN`→`extern/OpenCLWrapper`, …) — so
-building `NN-CLI` or `NN-Server` transitively builds the libraries they need.
+The monorepo builds from the repo root into a single build directory:
+
+- `build-dev/` — Debug (`./build.sh`, default)
+- `build/` — Release (`./build.sh --release`)
+
+The two profiles keep dev iteration from clobbering a release executable that
+may be mid-training.
 
 ```bash
 git clone <repo-url> NN && cd NN
 git submodule update --init --recursive   # OpenCLWrapper under each component's extern/
+./build.sh                                 # Debug, all components → build-dev/
+./build.sh --release                       # Release, all components → build/
 ```
 
-### Build everything — `./build.sh`
+`build.sh` is the single build entry point. It configures the root
+`CMakeLists.txt` (ANN, CNN, NN-CLI and NN-Server) and builds every target in the
+selected profile. The Qt6 kit is read once at the root and inherited by every
+component — there is no per-component copy to maintain.
+
+### Qt6 kit
+
+If Qt6 is on CMake's default search paths (distro/Homebrew `qt6-base-dev`), no
+extra configuration is needed. For a custom Qt6 — including the static kit used
+for shipping — create the git-ignored root **`CMakeUserPresets.json`** with
+`static` and/or `shared` presets, then select one with `--static` (default when
+the file exists) or `--shared`:
 
 ```bash
-./build.sh            # static Qt6 (default)
-./build.sh shared     # shared Qt6
+./build.sh --release --static
+./build.sh --development --shared
 ```
 
-`build.sh` builds ANN, CNN, NN-CLI and NN-Server, each into its own `build/`. It
-reads the Qt6 kit paths from the repo-root **`CMakeUserPresets.json`** (git-ignored,
-machine-specific) and copies that master into each component before building, so the
-paths are maintained in one place. Create it once with your kit locations:
+Create it once with your kit locations:
 
 ```json
 {
@@ -97,37 +110,42 @@ paths are maintained in one place. Create it once with your kit locations:
 }
 ```
 
-### Build a single component
+### Flags
 
-If Qt6 is on the default paths (distro/Homebrew `qt6-base-dev`) — no preset needed:
+| Flag | Effect |
+|---|---|
+| `--development` | Debug into `build-dev/` (default) |
+| `--release` | Release into `build/` |
+| `--static` / `--shared` | Select the Qt6 configure preset from `CMakeUserPresets.json` |
+| `--only <component>` | Build one component plus its dependencies: `ANN`, `CNN`, `NN-CLI` or `NN-Server` |
+
+Examples:
 
 ```bash
-cd NN-CLI && cmake -B build && cmake --build build -j"$(nproc)"   # → NN-CLI/build/
+./build.sh --release --only NN-CLI
+./build.sh --release --only NN-Server
 ```
 
-For a custom/non-standard Qt6, either pass `-DCMAKE_PREFIX_PATH=/path/to/Qt6`,
-`export CMAKE_PREFIX_PATH=/path/to/Qt6` once in your shell, or — once the master
-preset has been distributed (e.g. by `build.sh`) — `cmake --preset static`.
-
-### Static vs shared, and the optional unified build
+`--only` maps to the root `BUILD_ANN`, `BUILD_CNN`, `BUILD_NN_CLI` and
+`BUILD_NN_SERVER` toggles (all `ON` by default). For a custom CMake invocation,
+configure from the repo root, e.g. `cmake -S . -B build -DBUILD_NN_SERVER=OFF`
+and build with `cmake --build build --target NN-CLI`.
 
 A *static* Qt6 kit yields a self-contained binary (no runtime Qt dependency) —
-good for shipping, but a static kit isn't a stock package. *Shared* system Qt6 is
-the lower-friction default for development. An all-in-one unified build is still
-available at the repo root (`cmake -B build` builds every component via
-`-DBUILD_ANN`/`-DBUILD_CNN`/`-DBUILD_NN_CLI`/`-DBUILD_NN_SERVER`), but the
-per-component layout above is the default.
+good for shipping, but a static kit isn't a stock package. *Shared* Qt6 is the
+lower-friction choice for development; it must be present at runtime.
 
 ## Tests
 
-Each component builds a standalone test executable (no CTest wiring); it lives in
-that component's `build/`:
+Each component builds a test executable under the root build tree (no CTest
+wiring):
 
 | Component | Binary | Notes |
 |-----------|--------|-------|
-| ANN | `ANN/build/test_ann` | |
-| CNN | `CNN/build/test_cnn` | |
-| NN-CLI | `NN-CLI/build/test_nncli` | pass `--full` to include the long MNIST train/test cases |
-| NN-Server | `NN-Server/build/test_endpoints`, `test_logger` | |
+| ANN | `build/ANN/test_ann` | |
+| CNN | `build/CNN/test_cnn` | |
+| NN-CLI | `build/NN-CLI/test_nncli` | pass `--full` to include the long MNIST train/test cases |
+| NN-Server | `build/NN-Server/test_endpoints`, `build/NN-Server/test_logger` | |
 
-Run a test binary directly, e.g. `./NN-CLI/build/test_nncli`.
+Use `build-dev/` instead of `build/` for a development build. Run a test binary
+directly from the repo root, e.g. `./build/NN-CLI/test_nncli`.

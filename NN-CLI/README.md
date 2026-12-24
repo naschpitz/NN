@@ -6,10 +6,11 @@ The network type is **auto-detected** from the configuration file: if the config
 
 ## Building
 
+NN-CLI is part of the NN monorepo and builds from the repo root:
+
 ```bash
-mkdir build && cd build
-cmake ..
-make
+./build.sh --release --only NN-CLI        # → build/NN-CLI/
+./build.sh --development --only NN-CLI    # → build-dev/NN-CLI/
 ```
 
 ## Usage

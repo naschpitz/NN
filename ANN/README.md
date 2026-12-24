@@ -17,10 +17,11 @@ A C++ neural network library supporting both CPU and GPU (OpenCL) execution.
 
 ## Building
 
+ANN is part of the NN monorepo and builds from the repo root:
+
 ```bash
-mkdir build && cd build
-cmake ..
-make
+./build.sh --release --only ANN        # → build/ANN/
+./build.sh --development --only ANN    # → build-dev/ANN/
 ```
 
 ## API Overview
@@ -76,4 +77,3 @@ Comprehensive HTML documentation is available in the [`docs/`](docs/) directory.
 ## License
 
 See [LICENSE.md](LICENSE.md) for details.
-

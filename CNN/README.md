@@ -21,11 +21,11 @@ A C++ convolutional neural network library supporting both CPU and GPU (OpenCL) 
 
 ## Building
 
+CNN is part of the NN monorepo and builds from the repo root:
+
 ```bash
-# CNN is part of the NN monorepo. Build from the repo root:
-./build.sh
-# Or build standalone:
-./CNN/build.sh
+./build.sh --release --only CNN        # → build/CNN/
+./build.sh --development --only CNN    # → build-dev/CNN/
 ```
 
 ## API Overview

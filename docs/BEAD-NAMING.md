@@ -62,9 +62,8 @@ Why it exists, expected outcome, link to the epic/parent.
 - File/area that must not be touched
 
 ## Verify
-Targeted commands (never the full suite), run from the component's `build-dev/`
-(development) or `build/` (release) directory:
-`cd NN-CLI/build-dev && ./test_nncli`
+Targeted commands (never the full suite), run from the repo root:
+`./build-dev/NN-CLI/test_nncli` (or `./build/NN-CLI/test_nncli` for a release build)
 
 ## Acceptance criteria
 - [ ] binary and observable

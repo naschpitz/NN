@@ -122,7 +122,7 @@ curl -fsSL https://raw.githubusercontent.com/naschpitz/NN/main/NN-Server/install
 
 The installer:
 
-- Clones `https://github.com/naschpitz/NN.git` and runs `NN-Server/build.sh --release`
+- Clones `https://github.com/naschpitz/NN.git` and builds the NN-Server release binary
 - Asks for an install path (default `~/nn-server`), or accepts it as an argument
 - Interviews you for each `config.json` field with described defaults (fresh installs only)
 - Tracks the install in `~/.config/nn-server/install.state` (version + paths) so
@@ -142,18 +142,11 @@ the prior install and offers to update (or rebuild) in place.
 
 ## Build Instructions
 
-### From repo root
+From the repo root:
 
 ```bash
-./build.sh            # static Qt6
-./build.sh shared     # shared Qt6
-```
-
-### Standalone
-
-```bash
-cd NN-Server
-./build.sh
+./build.sh --release --only NN-Server        # → build/NN-Server/
+./build.sh --development --only NN-Server    # → build-dev/NN-Server/
 ```
 
 ## Dependencies

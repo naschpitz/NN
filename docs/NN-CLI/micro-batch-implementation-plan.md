@@ -233,7 +233,7 @@ After implementation, compare img/s:
 
 ```bash
 # Baseline (current code)
-./build/NN-CLI --model examples/ISIC-MILK10k/train-app-11/isic_cnn_config.json \
+./build/NN-CLI/NN-CLI --model examples/ISIC-MILK10k/train-app-11/isic_cnn_config.json \
   --mode train --samples examples/ISIC-MILK10k/train-app-11/samples_test.json \
   --output /tmp/output-test/trained.json
 # expect ~125 img/s

@@ -61,14 +61,13 @@
 
 <h2 id="clone">2. Clone &amp; Build</h2>
 
-<h3>Standalone build</h3>
+<h3>Monorepo build</h3>
 <pre><code><span class="comment"># Clone with submodules</span>
-git clone --recurse-submodules https://github.com/naschpitz/ANN.git
-cd ANN
+git clone --recurse-submodules https://github.com/naschpitz/NN.git
+cd NN
 
-<span class="comment"># Configure &amp; build</span>
-cmake -B build
-cmake --build build -j$(nproc)
+<span class="comment"># Build ANN (and its OpenCLWrapper dependency) → build/ANN/</span>
+./build.sh --release --only ANN
 </code></pre>
 
 <div class="info-box">
@@ -76,8 +75,8 @@ cmake --build build -j$(nproc)
 </div>
 
 <h3>Running tests</h3>
-<pre><code><span class="comment"># From the project root</span>
-./build/test_ann
+<pre><code><span class="comment"># From the repo root</span>
+./build/ANN/test_ann
 </code></pre>
 
 <h2 id="integrate">3. Integrate into Your Project</h2>
@@ -153,4 +152,3 @@ sudo make install
 </div>
 <footer class="site-footer">ANN Library Documentation</footer>
 </body></html>
-

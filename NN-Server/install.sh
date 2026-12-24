@@ -26,7 +26,6 @@ RAW_URL="https://raw.githubusercontent.com/naschpitz/NN/main/NN-Server/install.s
 STATE_FILE="${HOME}/.config/nn-server/install.state"
 SERVICE_NAME="nn-server"
 SERVICE_FILE="/etc/systemd/system/${SERVICE_NAME}.service"
-BUILD_FLAGS="--release"               # shipped binary is a Release build
 DEFAULT_INSTALL_PATH="${HOME}/nn-server"
 
 # Globals populated during the run.
@@ -214,8 +213,14 @@ checkout_latest_release() {
 
 build_server() {
     banner "Building NN-Server (release)"
-    ( cd "$REPO_PATH" && bash NN-Server/build.sh $BUILD_FLAGS )
-    BINARY_PATH="$REPO_PATH/NN-Server/build/NN-Server"
+    if [ -f "$REPO_PATH/NN-Server/build.sh" ]; then
+        # Older release tags still use the per-component build script.
+        ( cd "$REPO_PATH" && bash NN-Server/build.sh --release )
+        BINARY_PATH="$REPO_PATH/NN-Server/build/NN-Server"
+    else
+        ( cd "$REPO_PATH" && bash build.sh --release --only NN-Server )
+        BINARY_PATH="$REPO_PATH/build/NN-Server/NN-Server"
+    fi
     [ -x "$BINARY_PATH" ] || die "Build finished but binary not found at $BINARY_PATH"
     echo "  Built: $BINARY_PATH"
 }
@@ -312,7 +317,6 @@ REPO_PATH='$(state_quote "$REPO_PATH")'
 BINARY_PATH='$(state_quote "$BINARY_PATH")'
 SYMLINK_PATH='$(state_quote "$SYMLINK_PATH")'
 CONFIG_PATH='$(state_quote "$CONFIG_PATH")'
-BUILD_FLAGS='$(state_quote "$BUILD_FLAGS")'
 INSTALLED_AT='$(date -u +%Y-%m-%dT%H:%M:%SZ)'
 EOF
     chmod 600 "$STATE_FILE"
@@ -447,7 +451,7 @@ update_flow() {
     echo "  Repo:        $REPO_PATH"
 
     REPO_PATH="${REPO_PATH:-$INSTALL_PATH/NN}"
-    BINARY_PATH="${BINARY_PATH:-$REPO_PATH/NN-Server/build/NN-Server}"
+    BINARY_PATH="${BINARY_PATH:-$REPO_PATH/build/NN-Server/NN-Server}"
     SYMLINK_PATH="${SYMLINK_PATH:-$INSTALL_PATH/$SERVICE_NAME}"
     CONFIG_PATH="${CONFIG_PATH:-$INSTALL_PATH/config.json}"
 

@@ -42,18 +42,16 @@
 <h2>Clone &amp; Build</h2>
 <pre><code><span class="comment"># Clone the monorepo with all submodules</span>
 git clone --recursive https://github.com/naschpitz/NN.git
-<span class="keyword">cd</span> NN/NN-CLI
+<span class="keyword">cd</span> NN
 
-<span class="comment"># Build</span>
-mkdir build &amp;&amp; <span class="keyword">cd</span> build
-cmake ..
-make -j$(nproc)
+<span class="comment"># Build NN-CLI (and its ANN/CNN dependencies)</span>
+./build.sh --release --only NN-CLI
 
 <span class="comment"># Run tests</span>
-./test_nncli
+./build/NN-CLI/test_nncli
 
 <span class="comment"># The NN-CLI executable is ready</span>
-./NN-CLI --help
+./build/NN-CLI/NN-CLI --help
 </code></pre>
 
 <div class="info-box">
@@ -62,7 +60,7 @@ make -j$(nproc)
 
 <h2>Verify Installation</h2>
 <pre><code><span class="comment"># Check that it runs</span>
-./build/NN-CLI --help
+./build/NN-CLI/NN-CLI --help
 
 <span class="comment"># NN-CLI - Neural Network Command Line Interface (ANN + CNN)</span>
 <span class="comment">#</span>
@@ -134,10 +132,10 @@ cat &gt; xor_samples.json &lt;&lt; <span class="string">'EOF'</span>
 <span class="string">EOF</span>
 
 <span class="comment"># 3. Train!</span>
-./build/NN-CLI --model tiny_config.json --log-level info
+./build/NN-CLI/NN-CLI --model tiny_config.json --log-level info
 
 <span class="comment"># Optional: external validation override (train mode only)</span>
-./build/NN-CLI --model tiny_config.json --val-samples val_samples.json --log-level info
+./build/NN-CLI/NN-CLI --model tiny_config.json --val-samples val_samples.json --log-level info
 </code></pre>
 
 <h2>Project Structure</h2>
@@ -193,4 +191,3 @@ cat &gt; xor_samples.json &lt;&lt; <span class="string">'EOF'</span>
 </div>
 <footer class="site-footer">NN-CLI Documentation</footer>
 </body></html>
-

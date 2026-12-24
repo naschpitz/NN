@@ -262,24 +262,33 @@ h2[id]::before, h3[id]::before { content: ""; display: block; height: calc(var(-
 
     <h2 id="build">Build</h2>
 
-    <p>Each component builds into <strong>its own <code>build/</code> directory</strong>.
-    A component is built standalone — it pulls its dependencies via <code>add_subdirectory</code>
-    (CNN &rarr; ANN &rarr; <code>extern/OpenCLWrapper</code>), so building NN-CLI or NN-Server
-    transitively builds the libraries they need.</p>
+    <p>The monorepo builds from the repo root into a single build directory:
+    <code>build-dev/</code> for Debug (default) and <code>build/</code> for Release. The two
+    profiles keep dev rebuilds from clobbering a release executable that may be mid-training.</p>
 
     <h3>Build everything — <code>build.sh</code></h3>
-    <pre><code><span class="comment"># Static Qt6</span>
-    ./build.sh static
+    <pre><code><span class="comment"># Debug (default) → build-dev/</span>
+    ./build.sh
 
-    <span class="comment"># Shared Qt6</span>
-    ./build.sh shared</code></pre>
+    <span class="comment"># Release → build/</span>
+    ./build.sh --release
+
+    <span class="comment"># Release with the shared Qt6 preset</span>
+    ./build.sh --release --shared</code></pre>
     <p>
-      <code>build.sh</code> builds ANN, CNN, NN-CLI and NN-Server, each into its own <code>build/</code>.
-      It reads the Qt6 kit paths from the repo-root <code>CMakeUserPresets.json</code> (git-ignored,
-      machine-specific) and copies that master into each component before building.
+      <code>build.sh</code> configures the root <code>CMakeLists.txt</code> (ANN, CNN, NN-CLI
+      and NN-Server) and builds every target in the selected profile. The Qt6 kit is read once
+      at the root and inherited by every component — there is no per-component copy to maintain.
     </p>
 
-    <p>Create <code>CMakeUserPresets.json</code> at the repo root with your Qt6 kit paths:</p>
+    <h3>Qt6 kit</h3>
+    <p>
+      If Qt6 is on CMake's default search paths (distro/Homebrew <code>qt6-base-dev</code>), no
+      extra configuration is needed. For a custom Qt6 — including the static kit used for
+      shipping — create the git-ignored root <code>CMakeUserPresets.json</code> with
+      <code>static</code> and/or <code>shared</code> presets, then select one with
+      <code>--static</code> (default when the file exists) or <code>--shared</code>.
+    </p>
     <pre><code>{
       <span class="string">"version"</span>: 3,
       <span class="string">"cmakeMinimumRequired"</span>: { <span class="string">"major"</span>: 3, <span class="string">"minor"</span>: 21 },
@@ -295,33 +304,28 @@ h2[id]::before, h3[id]::before { content: ""; display: block; height: calc(var(-
       ]
     }</code></pre>
     <div class="tip-box">
-      This file is gitignored and machine-specific — keep it local. After creating it,
-      run <code>./build.sh static</code> or <code>./build.sh shared</code> to build all components.
-      For single-component builds with a custom Qt6, pass
-      <code>-DCMAKE_PREFIX_PATH=/path/to/Qt6</code> directly to cmake.
+      This file is gitignored and machine-specific — keep it local. The kit is selected with
+      <code>./build.sh --static</code> or <code>./build.sh --shared</code>.
     </div>
 
-    <h3>Build a single component</h3>
-    <p>If Qt6 is on the default paths (distro/Homebrew):</p>
-    <pre><code><span class="comment"># Build just the CLI</span>
-    cd NN-CLI &amp;&amp; cmake -B build &amp;&amp; cmake --build build -j"$(nproc)"
-
-    <span class="comment"># Build just the server</span>
-    cd NN-Server &amp;&amp; cmake -B build &amp;&amp; cmake --build build -j"$(nproc)"</code></pre>
+    <h3>Build one component</h3>
+    <pre><code>./build.sh --release --only NN-CLI
+    ./build.sh --release --only NN-Server</code></pre>
     <p>
-      For a custom Qt6 path, pass <code>-DCMAKE_PREFIX_PATH=/path/to/Qt6</code> or
-      use <code>cmake --preset static</code> after running <code>build.sh</code> once.
+      <code>--only</code> accepts <code>ANN</code>, <code>CNN</code>, <code>NN-CLI</code> and
+      <code>NN-Server</code>, and pulls in the required dependencies. It maps to the root
+      <code>BUILD_ANN</code>, <code>BUILD_CNN</code>, <code>BUILD_NN_CLI</code> and
+      <code>BUILD_NN_SERVER</code> toggles (all <code>ON</code> by default). For a custom CMake
+      invocation, configure from the repo root and build a target, e.g.
+      <code>cmake -S . -B build -DBUILD_NN_SERVER=OFF</code> then
+      <code>cmake --build build --target NN-CLI</code>.
     </p>
 
-    <h3>Unified build from repo root</h3>
-    <pre><code>cmake -B build &amp;&amp; cmake --build build -j$(nproc)
-
-    <span class="comment"># Toggle individual components</span>
-    cmake -B build -DBUILD_NN_SERVER=OFF -DBUILD_NN_CLI=ON &amp;&amp; cmake --build build -j$(nproc)</code></pre>
+    <h3>Static vs shared</h3>
     <p>
-      The root <code>CMakeLists.txt</code> provides <code>BUILD_ANN</code>, <code>BUILD_CNN</code>,
-      <code>BUILD_NN_CLI</code>, and <code>BUILD_NN_SERVER</code> toggles. Dependencies are
-      validated — CNN requires ANN, NN-CLI requires both, etc.
+      A <em>static</em> Qt6 kit yields a self-contained binary (no runtime Qt dependency) — good
+      for shipping, but a static kit isn't a stock package. <em>Shared</em> Qt6 is the
+      lower-friction choice for development; it must be present at runtime.
     </p>
 
     <h2 id="deps">Dependency Order</h2>
@@ -339,15 +343,15 @@ h2[id]::before, h3[id]::before { content: ""; display: block; height: calc(var(-
     </p>
 
     <h2 id="tests">Tests</h2>
-    <p>Each component builds a standalone test executable (no CTest wiring):</p>
+    <p>Test binaries live under the root build tree (no CTest wiring):</p>
     <table>
       <tr><th>Component</th><th>Test Binary</th><th>Notes</th></tr>
-      <tr><td>ANN</td><td><code>ANN/build/test_ann</code></td><td></td></tr>
-      <tr><td>CNN</td><td><code>CNN/build/test_cnn</code></td><td></td></tr>
-      <tr><td>NN-CLI</td><td><code>NN-CLI/build/test_nncli</code></td><td>Pass <code>--full</code> for the long MNIST train/test cases</td></tr>
-      <tr><td>NN-Server</td><td><code>NN-Server/build/test_endpoints</code>, <code>NN-Server/build/test_logger</code></td><td></td></tr>
+      <tr><td>ANN</td><td><code>build/ANN/test_ann</code></td><td></td></tr>
+      <tr><td>CNN</td><td><code>build/CNN/test_cnn</code></td><td></td></tr>
+      <tr><td>NN-CLI</td><td><code>build/NN-CLI/test_nncli</code></td><td>Pass <code>--full</code> for the long MNIST train/test cases</td></tr>
+      <tr><td>NN-Server</td><td><code>build/NN-Server/test_endpoints</code>, <code>build/NN-Server/test_logger</code></td><td></td></tr>
     </table>
-    <p>Run a test binary directly, e.g. <code>./NN-CLI/build/test_nncli</code>.</p>
+    <p>Use <code>build-dev/</code> for the development profile. Run a test binary directly from the repo root, e.g. <code>./build/NN-CLI/test_nncli</code>.</p>
 
     <h2 id="license">License</h2>
     <p>This project is distributed under the terms specified in each component's <code>LICENSE.md</code>.</p>

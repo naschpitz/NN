@@ -73,19 +73,14 @@
 git clone --recursive https://github.com/naschpitz/NN.git
 <span class="keyword">cd</span> NN
 
-<span class="comment"># Build CNN (and its ANN dependency) standalone</span>
-./CNN/build.sh
+<span class="comment"># Build CNN (and its ANN dependency) → build/CNN/</span>
+./build.sh --release --only CNN
 
-<span class="comment"># Or build everything from root</span>
-./build.sh
-
-<span class="comment"># Or manual cmake</span>
-<span class="keyword">cd</span> CNN &amp;&amp; mkdir build &amp;&amp; <span class="keyword">cd</span> build
-cmake ..
-make -j$(nproc)
+<span class="comment"># Or build everything from the repo root</span>
+./build.sh --release
 
 <span class="comment"># Run tests</span>
-./test_cnn
+./build/CNN/test_cnn
 </code></pre>
 
 <div class="info-box">
@@ -148,4 +143,3 @@ target_link_libraries(your_app <span class="keyword">PRIVATE</span> CNN)
 </div>
 <footer class="site-footer">CNN Library Documentation</footer>
 </body></html>
-

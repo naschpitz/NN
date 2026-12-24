@@ -22,28 +22,24 @@ Common headers: `#include "Common/Xxx.hpp"` from anywhere.
 
 ## Build
 
-### All components
-```bash
-./build.sh                       # development (Debug), static Qt6 — default
-./build.sh --release             # release (Release), static Qt6
-./build.sh --development --shared
-./build.sh --release --shared
-```
-`build.sh` is the single build entry point: it iterates the components and builds each into
-its OWN `<component>/<build-dir>` (each pulls its deps via `add_subdirectory`, self-contained).
-Two output dirs keep dev rebuilds from clobbering a release executable that may be mid-training:
-`<component>/build-dev` (development, default, Debug) and `<component>/build` (release, Release).
-Flags: `--development`/`--release` pick the dir + build type; `--static`/`--shared` pick the Qt6
-kit (default `--static`). Copies root `CMakeUserPresets.json` into each component, runs
-`git submodule update`, then builds each.
+Single root build directory per profile:
+- `build-dev/` — Debug (default, `./build.sh --development`)
+- `build/` — Release (`./build.sh --release`)
 
-### Single component (standalone)
 ```bash
-./ANN/build.sh             # development (build-dev, Debug) — default
-./ANN/build.sh --release   # release (build, Release)
-# same --development/--release flags for: CNN, NN-CLI, NN-Server
+./build.sh                       # development (Debug), all components → build-dev/
+./build.sh --release             # release (Release), all components → build/
+./build.sh --release --only NN-CLI
+./build.sh --development --shared
 ```
-Builds one component in isolation into its own `<component>/build-dev` (default) or `<component>/build`.
+
+`build.sh` configures the root `CMakeLists.txt` and builds every target in the selected
+profile. `--only <ANN|CNN|NN-CLI|NN-Server>` restricts the configure to one component plus
+its dependencies. `--static`/`--shared` select the Qt6 configure preset from the root
+`CMakeUserPresets.json`; that file is read once at the root and inherited by all components
+(no copies in subprojects). Without the preset file CMake uses the Qt6 on its default search
+paths; an explicit `--static`/`--shared` requires the file. `build.sh` also runs
+`git submodule update`.
 
 Dependencies validated at configure time (CNN requires ANN).
 
@@ -55,20 +51,21 @@ Dependencies validated at configure time (CNN requires ANN).
 - ncurses-wide (NN-CLI training UI)
 - *Optional:* tcmalloc (lower RSS under heavy augmentation)
 
-`CMakeUserPresets.json` at the repo root holds Qt6 kit paths (gitignored, machine-specific).
+`CMakeUserPresets.json` at the repo root (gitignored, machine-specific) holds custom Qt6 kit
+paths.
 
 ## Tests
 
-No CTest wiring. Each component builds its own test binary:
+No CTest wiring. Test binaries live under the root build tree:
 
 | Component | Binary | Notes |
 |-----------|--------|-------|
-| ANN | `test_ann` | |
-| CNN | `test_cnn` | |
-| NN-CLI | `test_nncli` | pass `--full` for long MNIST train/test |
-| NN-Server | `test_endpoints`, `test_logger` | |
+| ANN | `build/ANN/test_ann` | |
+| CNN | `build/CNN/test_cnn` | |
+| NN-CLI | `build/NN-CLI/test_nncli` | pass `--full` for long MNIST train/test |
+| NN-Server | `build/NN-Server/test_endpoints`, `build/NN-Server/test_logger` | |
 
-Run from the component's `build/` (release) or `build-dev/` (development) dir. Add tests for every new feature.
+Use `build-dev/` for the development profile. Add tests for every new feature.
 
 ## Code style
 

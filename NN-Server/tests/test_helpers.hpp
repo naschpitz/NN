@@ -33,10 +33,16 @@ extern int testsFailed;
 } while(0)
 // clang-format on
 
-// Project root: parent of the build/ directory where binaries live
+// Project root: the NN-Server source directory. Injected at compile time so
+// fixtures resolve in both standalone and unified root builds (where the test
+// binary lives under NN/build/NN-Server/); fall back to the old build-dir heuristic.
 inline QString projectRoot()
 {
+#ifdef NN_SERVER_PROJECT_DIR
+  return QStringLiteral(NN_SERVER_PROJECT_DIR);
+#else
   return QCoreApplication::applicationDirPath() + "/..";
+#endif
 }
 
 // Path to the NN-Server binary (same build/ directory as test binary)

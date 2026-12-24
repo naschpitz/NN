@@ -60,10 +60,10 @@ if(TARGET NN_Common)
 endif()
 target_compile_definitions(ANN PRIVATE ANN_LIBRARY)
 # --- Test executable ---
-# Built only when ANN is the top-level project (standalone build). Skipped when ANN
-# is pulled in via add_subdirectory by a consumer (CNN, NN-CLI, NN-Server), so those
-# builds don't compile ANN's test suite.
-if(CMAKE_PROJECT_NAME STREQUAL PROJECT_NAME)
+# Built when ANN is the top-level project (standalone build) or in the unified NN
+# root build. Skipped when ANN is pulled in via add_subdirectory by a standalone
+# consumer (CNN, NN-CLI, NN-Server), so those builds don't compile ANN's test suite.
+if(CMAKE_PROJECT_NAME STREQUAL PROJECT_NAME OR NN_ROOT_BUILD)
 add_executable(test_ann
   tests/test_main.cpp
   tests/test_actvfunc.cpp

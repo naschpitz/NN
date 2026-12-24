@@ -4,20 +4,20 @@
 
 1. Train from config sample paths (train.samples in the config):
 
-./build/NN-CLI --model path/to/config.json --log-level info
+./build/NN-CLI/NN-CLI --model path/to/config.json --log-level info
 
 2. Train with external validation override (--val-samples wins over train.validation.samples):
 
-./build/NN-CLI --model path/to/config.json --val-samples path/to/val_samples.json --log-level info
+./build/NN-CLI/NN-CLI --model path/to/config.json --val-samples path/to/val_samples.json --log-level info
 
 3. Train with CLI sample override (--samples wins over train.samples):
 
-./build/NN-CLI --model path/to/config.json --samples path/to/train_samples.json --log-level info
+./build/NN-CLI/NN-CLI --model path/to/config.json --samples path/to/train_samples.json --log-level info
 
 4. Test from package config (test.samples embedded in the .nnmodel; --mode test is still required):
 
-./build/NN-CLI --model-package path/to/trained_model.nnmodel --mode test --log-level info
+./build/NN-CLI/NN-CLI --model-package path/to/trained_model.nnmodel --mode test --log-level info
 
 5. Test with CLI sample override (--samples wins over test.samples):
 
-./build/NN-CLI --model-package path/to/trained_model.nnmodel --mode test --samples path/to/test_samples.json --log-level info
+./build/NN-CLI/NN-CLI --model-package path/to/trained_model.nnmodel --mode test --samples path/to/test_samples.json --log-level info

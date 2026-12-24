@@ -65,6 +65,7 @@ target_include_directories(test_endpoints PRIVATE
     ${CMAKE_CURRENT_SOURCE_DIR}/tests
     ${CMAKE_CURRENT_SOURCE_DIR}/libs/nlohmann
 )
+target_compile_definitions(test_endpoints PRIVATE NN_SERVER_PROJECT_DIR="${CMAKE_CURRENT_SOURCE_DIR}")
 target_link_libraries(test_endpoints PRIVATE
     Qt6::Core
     Qt6::Network
@@ -80,8 +81,8 @@ target_include_directories(test_logger PRIVATE
     ${CMAKE_CURRENT_SOURCE_DIR}
     ${CMAKE_CURRENT_SOURCE_DIR}/tests
 )
+target_compile_definitions(test_logger PRIVATE NN_SERVER_PROJECT_DIR="${CMAKE_CURRENT_SOURCE_DIR}")
 target_link_libraries(test_logger PRIVATE
     Qt6::Core
     Qt6::Network
 )
-

@@ -4,6 +4,10 @@ project(NN LANGUAGES CXX)
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 
+# Unified root build: component CMakeLists build their test suites here, while
+# standalone consumer builds (e.g. NN-CLI pulling CNN) still skip dependency tests.
+set(NN_ROOT_BUILD ON)
+
 # Allow building only specific targets: 
 #   cmake -DBUILD_ANN=ON -DBUILD_CNN=ON -DBUILD_NN_CLI=OFF -DBUILD_NN_SERVER=OFF ..
 option(BUILD_ANN "Build ANN library" ON)

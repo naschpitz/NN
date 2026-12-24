@@ -84,10 +84,10 @@ target_compile_definitions(CNN PRIVATE CNN_LIBRARY)
 
 
 # Test executable
-# Built only when CNN is the top-level project (standalone build). Skipped when CNN
-# is pulled in via add_subdirectory by a consumer (NN-CLI, NN-Server), so those
-# builds don't compile CNN's test suite.
-if(CMAKE_PROJECT_NAME STREQUAL PROJECT_NAME)
+# Built when CNN is the top-level project (standalone build) or in the unified NN
+# root build. Skipped when CNN is pulled in via add_subdirectory by a standalone
+# consumer (NN-CLI, NN-Server), so those builds don't compile CNN's test suite.
+if(CMAKE_PROJECT_NAME STREQUAL PROJECT_NAME OR NN_ROOT_BUILD)
 add_executable(test_cnn
   tests/test_main.cpp
   tests/test_cpu_conv2d.cpp

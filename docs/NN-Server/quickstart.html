@@ -43,17 +43,14 @@
 git clone --recursive https://github.com/naschpitz/NN.git
 <span class="keyword">cd</span> NN
 
-<span class="comment"># Build NN-Server (requires CMakeUserPresets.json at repo root)</span>
-<span class="keyword">cd</span> NN-Server
-mkdir build &amp;&amp; <span class="keyword">cd</span> build
-cmake .. -DCMAKE_BUILD_TYPE=Release
-cmake --build . -j$(nproc)
+<span class="comment"># Build NN-Server (and its ANN/CNN dependencies) → build/NN-Server/</span>
+./build.sh --release --only NN-Server
 
-<span class="comment"># Or build all components from the repo root:</span>
-<span class="comment"># ./build.sh</span>
+<span class="comment"># Or build all components from the repo root</span>
+./build.sh --release
 
 <span class="comment"># The NN-Server executable is ready</span>
-ls -la NN-Server
+./build/NN-Server/NN-Server --help
 </code></pre>
 
 <div class="info-box">
@@ -62,7 +59,7 @@ ls -la NN-Server
 
 <h2>Verify Installation</h2>
 <pre><code><span class="comment"># Start the server</span>
-./NN-Server --model-package /path/to/trained_E-100_S-60000_L-0.123456.nnmodel.tar
+./build/NN-Server/NN-Server --model-package /path/to/trained_E-100_S-60000_L-0.123456.nnmodel.tar
 
 <span class="comment"># Expected output:</span>
 <span class="comment"># NN-Server starting...</span>
@@ -160,4 +157,3 @@ curl http://localhost:<span class="number">8080</span>/health
 </div>
 <footer class="site-footer">NN-Server Documentation</footer>
 </body></html>
-
