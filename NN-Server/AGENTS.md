@@ -2,14 +2,13 @@
 
 QTcpServer-based HTTP server for serving ANN/CNN model predictions over REST. Loads a trained model into a thread-safe CorePool and handles concurrent requests.
 
-## Build
+## Build & tests
 
-```bash
-./build.sh            # from repo root
-./NN-Server/build.sh  # standalone
-```
+From the repo root, `./build.sh --only NN-Server`; see the root
+[AGENTS.md](../AGENTS.md#build) for profiles, Qt6 kit and the test binary table.
 
-Binary: `NN-Server/build-dev/NN-Server` (default) or `NN-Server/build/NN-Server` (`--release`). Tests: `test_endpoints` (integration), `test_logger` (unit).
+`test_endpoints` is the integration suite (starts the server, sends HTTP requests);
+`test_logger` unit-tests Logger directly.
 
 ## Architecture
 
@@ -33,14 +32,6 @@ ANN / CNN predict()
 | `ImageLoader` | — | Decode JPEG/PNG → NCHW float arrays |
 | `Loader` | — | Load model JSON, auto-detect ANN vs CNN |
 | `Logger` | — | Rotating log file (circular overwrite) |
-
-## Testing
-
-```bash
-cd NN-Server/build-dev
-./test_endpoints    # integration (starts server, sends HTTP requests)
-./test_logger       # unit (tests Logger directly)
-```
 
 ## Gotchas
 

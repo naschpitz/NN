@@ -2,14 +2,12 @@
 
 C++ feedforward (MLP) library with CPU and GPU (OpenCL) backends. Pure library — no file I/O; callers (NN-CLI, NN-Server) handle serialization.
 
-## Build
+## Build & tests
 
-```bash
-./build.sh            # from repo root (all components)
-./ANN/build.sh        # standalone
-```
+From the repo root, `./build.sh --only ANN`; see the root
+[AGENTS.md](../AGENTS.md#build) for profiles, Qt6 kit and the test binary table.
 
-Builds into `ANN/build-dev/` (default, Debug) or `ANN/build/` (`--release`, Release). Test binary: `test_ann`.
+Tests cover: CPU basic, GPU basic, features, exact numerical matching, serialization.
 
 ## Architecture
 
@@ -18,14 +16,6 @@ Builds into `ANN/build-dev/` (default, Debug) or `ANN/build/` (`--release`, Rele
 - `CoreCPUWorker` / `CoreGPUWorker` handle the actual compute
 - GPU paths use `ANN_GPUBufferManager` and `ANN_GPUKernelBuilder` for OpenCL buffer/kernel lifecycle
 - Dense layers (fully-connected) inside CNN reuse ANN's per-sample API
-
-## Testing
-
-```bash
-cd ANN/build-dev && ./test_ann          # all tests (or ANN/build for a release build)
-```
-
-Tests cover: CPU basic, GPU basic, features, exact numerical matching, serialization.
 
 ## Gotchas
 

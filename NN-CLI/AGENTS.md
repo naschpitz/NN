@@ -2,14 +2,10 @@
 
 JSON-config-driven CLI for training, predicting, testing, and calibrating neural networks. Supports both ANN and CNN models with CPU/GPU execution.
 
-## Build
+## Build & tests
 
-```bash
-./build.sh            # from repo root
-./NN-CLI/build.sh     # standalone
-```
-
-Binary: `NN-CLI/build-dev/NN-CLI` (default) or `NN-CLI/build/NN-CLI` (`--release`). Test: `NN-CLI/build-dev/test_nncli` (pass `--full` for long MNIST train/test).
+From the repo root, `./build.sh --only NN-CLI`; see the root
+[AGENTS.md](../AGENTS.md#build) for profiles, Qt6 kit and the test binary table.
 
 ## Dependencies
 
@@ -20,7 +16,6 @@ Binary: `NN-CLI/build-dev/NN-CLI` (default) or `NN-CLI/build/NN-CLI` (`--release
 - nlohmann/json (header-only, in `libs/nlohmann/`)
 - stb (header-only, in `libs/stb/`)
 
-
 ## Architecture
 
 MVC pattern: `App` → `Controller` → `{Model (Runner), View (Window)}`
@@ -28,25 +23,19 @@ MVC pattern: `App` → `Controller` → `{Model (Runner), View (Window)}`
 | Layer | Class | Role |
 |-------|-------|------|
 | App | `NN-CLI_App` | Entry point, config loading, mode dispatch |
-| Controller | `TrainController`, `PredictController`, `TestController` | Orchestrate training/prediction/test flow |
-| Model | `NN-CLI_Runner` (ANN/CNN variants) | Bridge to ANN::Core / CNN::Core |
+| Controller | `TrainController`, `PredictController`, `TestController`, `CalibrateController` | Orchestrate training/prediction/test/calibration flow |
+| Model | `Runner<CoreT, CoreConfigT>` (`ANNRunner` / `CNNRunner`) | Bridge to ANN::Core / CNN::Core |
 | View | `NN-CLI_TerminalUI_*` (Panel, Table, Window, ProgressBar) | ncurses terminal UI |
-| Signals | `RunnerSignals` (QObject hub) | Model → Controller notifications (Qt signals/slots) |
+| Signals | `RunnerBase` (QObject) | Runner signals connected directly by the controllers |
 
 ## Config format
 
-JSON config controls: device, layers, training params, I/O, augmentation, validation split. See `examples/` for valid configs (MNIST, ISIC-MILK10k).
-
-## Testing
-
-```bash
-cd NN-CLI/build-dev && ./test_nncli          # basic tests (or NN-CLI/build for a release build)
-cd NN-CLI/build-dev && ./test_nncli --full   # includes long MNIST cases
-```
+JSON config controls: device, layers, training params, I/O, augmentation, validation split, and
+optional sample-manifest paths (`train.samples`, `train.validation.samples`, `test.samples`);
+`--val-samples` overrides validation externally. See `examples/MNIST/` for valid configs.
 
 ## Gotchas
 
 - `nncli_common` OBJECT library compiles shared sources once (linked into both NN-CLI and test_nncli)
 - tcmalloc linked with `--no-as-needed` to prevent modern linkers from stripping it
 - Terminal UI uses ncurses-wide (check for `ncursesw` library)
-- Example configs in `examples/ISIC-MILK10k/` and `examples/MNIST/`

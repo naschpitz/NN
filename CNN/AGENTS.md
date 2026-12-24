@@ -2,14 +2,12 @@
 
 C++ CNN library (conv/pool/norm/residual layers) with CPU and GPU (OpenCL) backends. Delegates dense layers to ANN.
 
-## Build
+## Build & tests
 
-```bash
-./build.sh            # from repo root (all components)
-./CNN/build.sh        # standalone
-```
+From the repo root, `./build.sh --only CNN`; see the root
+[AGENTS.md](../AGENTS.md#build) for profiles, Qt6 kit and the test binary table.
 
-Builds into `CNN/build-dev/` (default, Debug) or `CNN/build/` (`--release`, Release). Test binary: `test_cnn`.
+Tests cover: CPU conv2d, CPU layers (instance norm, global avg pool, global dual pool, residual), CPU integration (batch norm, cost func), GPU basic/exact.
 
 ## Architecture
 
@@ -18,14 +16,6 @@ Builds into `CNN/build-dev/` (default, Debug) or `CNN/build/` (`--release`, Rele
 - `CNN_GPUKernelBuilder` compiles OpenCL kernels from `opencl/*.cl`
 - `CNN_CoreGPUWorkerConfig` handles GPU kernel configuration
 - Dense layers (after flatten) are delegated to `ANN::Core<float>` per-sample
-
-## Testing
-
-```bash
-cd CNN/build-dev && ./test_cnn
-```
-
-Tests cover: CPU conv2d, CPU layers (instance norm, global avg pool, global dual pool, residual), CPU integration (batch norm, cost func), GPU basic/exact.
 
 ## Gotchas
 
