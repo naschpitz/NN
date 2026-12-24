@@ -161,9 +161,11 @@ For multi-step tasks, state a brief plan:
 ## Commit conventions
 
 Conventional commits (`feat` / `fix` / `refactor` / `perf` / `test` / `docs` / `chore` / `build` / `ci`).
-Imperative subject, body explains **why**. **Never** add `Co-Authored-By`. Commit/push only when asked.
-One bead per commit: stage only the files belonging to that bead and reference its ID in the
-subject when the work is tracked by a bead (e.g. `fix(cli): ... [nn-a1b2c]`).
+Imperative subject, body explains **why**. **Never** add `Co-Authored-By`.
+**One commit per bead (mandatory):** when a bead's acceptance criteria pass, commit only the
+files belonging to that bead with its ID in the subject (e.g. `fix(cli): ... [nn-a1b2c]`).
+Never bundle multiple beads into one commit and never leave a completed bead uncommitted.
+Push only when asked.
 
 ## Pre-commit hooks
 
@@ -189,7 +191,7 @@ Clang-format and blank-line hooks exclude `extern/` — submodule files are not 
 All work MUST be tracked in Beads (`bd`). Per task:
 
 ```
-(bd ready OR bd create) → bd update <id> --claim → implement → targeted checks → bd close <id>
+(bd ready OR bd create) → bd update <id> --claim → implement → targeted checks → git commit [<id>] → bd close <id>
 ```
 
 1. **Always start with a bead (create if missing):** check `bd ready`; if no open bead
@@ -198,14 +200,18 @@ All work MUST be tracked in Beads (`bd`). Per task:
    multi-part work into one bead per deliverable/commit.
 2. **Claim and read:** `bd update <id> --claim` then `bd show <id>` — the bead is the spec.
 3. **Verify:** run the targeted checks in the bead's `## Verify` section.
-4. **Close the bead:** `bd close <id> --reason "..."` once the acceptance criteria pass.
+4. **Commit the bead:** stage only the files belonging to that bead and commit with its ID in
+   the subject. One bead per commit; never bundle multiple beads and never leave a completed
+   bead uncommitted.
+5. **Close the bead:** immediately after the commit succeeds, run
+   `bd close <id> --reason "..."` once the acceptance criteria pass.
 
 - Bead IDs, titles, body template, granularity, relations and type/priority/label rules:
   [docs/BEAD-NAMING.md](docs/BEAD-NAMING.md). Project prefix: **`nn`**.
-- Commits stay governed by the commit conventions above: one bead per commit, reference the
-  bead ID in the subject when a commit is made, and do not commit/push unless asked.
+- Commits are mandatory per bead (see commit conventions above); push (`git push` or
+  `bd dolt push`) only when asked.
 - The managed "Beads Issue Tracker" blocks below are subordinate to the repository's
-  explicit per-bead create/close rules above.
+  explicit per-bead create/commit/close rules above.
 
 <!-- BEGIN BEADS INTEGRATION v:1 profile:minimal hash:46cd31e7 -->
 ## Beads Issue Tracker

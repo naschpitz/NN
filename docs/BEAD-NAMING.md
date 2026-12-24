@@ -115,13 +115,14 @@ uses the helper). "It would be better together" is not a dependency; it is a wav
 
 - The planner creates the bead with the complete spec and dependencies.
 - The implementer reads the bead from the tracker as the authoritative spec, claims it,
-  implements, runs the targeted checks, and closes it only after the acceptance criteria
-  pass.
-- Commits follow the repository's git policy (AGENTS.md): commit/push only when asked. When
-  a commit is made, keep one bead per commit and reference the ID in the subject
-  (`[<bead-id>]`); a test describes behavior and never contains a bead ID.
+  implements, runs the targeted checks, commits the bead's files with its ID in the subject,
+  and closes it only after the acceptance criteria pass.
+- One commit per bead is mandatory (AGENTS.md): commit only that bead's files with its ID in
+  the subject (`[<bead-id>]`), then close it. Never bundle multiple beads and never leave a
+  completed bead uncommitted. Push only when asked. A test describes behavior and never
+  contains a bead ID.
 - The managed "Beads Issue Tracker" blocks in AGENTS.md are subordinate to the
-  repository's explicit per-bead rules.
+  repository's explicit per-bead create/commit/close rules.
 
 ## 8. Example titles that work
 
